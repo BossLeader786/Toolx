@@ -1,12 +1,12 @@
 package com.toolex
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -14,11 +14,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.*
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import kotlin.math.*
 import kotlinx.coroutines.Dispatchers
@@ -26,153 +26,141 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun EditorScreen(vm: Workspace, connect: () -> Unit) {
-    val picker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) vm.import(listOf(uri), true)
-        }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.import(listOf(uri), true)
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
-        if (vm.photo == null)
-            vm.import(
-                listOf(
-                    android.net.Uri.parse(
-                        "android.resource://${context.packageName}/${R.drawable.studio_photo}"
-                    )
-                ),
-                true,
-            )
+        if (vm.photo == null) vm.import(listOf(android.net.Uri.parse(
+            "android.resource://${context.packageName}/${R.drawable.studio_photo}")), true)
     }
-    TextButton(onClick = { if (!vm.importing) picker.launch(arrayOf("image/*")) }) {
-        Icon(Icons.Outlined.AddPhotoAlternate, null)
-        Spacer(Modifier.width(8.dp))
-        Text("Select a photo")
-    }
-    val p = vm.photo ?: return
-    val e = vm.edit
     var tool by rememberSaveable { mutableStateOf("Crop") }
-    if (tool == "Crop") CropView(vm, p, e)
-    else
-        key(p) {
-            val source by
-                produceState<Bitmap?>(null, p) {
-                    value =
-                        withContext(Dispatchers.IO) {
-                            runCatching { vm.studio.decode(p, 800) }.getOrNull()
-                        }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var ratio by rememberSaveable { mutableStateOf("Free") }
+    var adjustment by rememberSaveable { mutableStateOf("Brightness") }
+    var save by rememberSaveable { mutableStateOf(false) }
+    val p = vm.photo
+    val e = vm.edit
+    MaterialTheme(colorScheme = darkColorScheme(primary = Gold, onPrimary = Color.Black,
+        background = Color.Black, surface = Color(0xff161719), onSurface = Color.White)) {
+        Surface(Modifier.fillMaxSize(), color = Color.Black) {
+            Column(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    IconButton({ vm.tab = vm.toolParent }) { Icon(Icons.Outlined.ArrowBack, "Back") }
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Tool", fontSize = 20.sp, fontWeight = FontWeight.Black)
+                        Text("x", color = Red, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    }
+                    IconButton({ vm.history(true) }, enabled = vm.canUndo) { Icon(Icons.Outlined.Undo, "Undo") }
+                    IconButton({ vm.history(false) }, enabled = vm.canRedo) { Icon(Icons.Outlined.Redo, "Redo") }
+                    Button({ save = true }, enabled = p != null, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("Save") }
                 }
-            val live by
-                produceState<Bitmap?>(null, source, e) {
-                    val original = source ?: return@produceState
-                    value =
-                        withContext(Dispatchers.Default) {
-                            runCatching {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    if (p == null) TextButton({ picker.launch(arrayOf("image/*")) }) { Text("Select a photo") }
+                    else if (tool == "Crop") CropView(vm, p, e, Modifier.fillMaxSize(), ratio)
+                    else key(p) {
+                        val source by produceState<Bitmap?>(null, p) {
+                            value = withContext(Dispatchers.IO) { runCatching { vm.studio.decode(p, 1200) }.getOrNull() }
+                        }
+                        val live by produceState<Bitmap?>(null, source, e) {
+                            val original = source ?: return@produceState
+                            value = withContext(Dispatchers.Default) {
+                                runCatching {
                                     val (w, h) = vm.studio.dimensions(p, e)
-                                    val scale = min(1.0, 720.0 / max(w, h))
-                                    vm.studio.render(
-                                        original,
-                                        e,
-                                        max(1, (w * scale).roundToInt()),
-                                        max(1, (h * scale).roundToInt()),
-                                    )
-                                }
-                                .getOrNull()
-                        }
-                }
-            val preview by
-                produceState<Bitmap?>(null, vm.image) {
-                    vm.image?.let { output ->
-                        val bm =
-                            withContext(Dispatchers.IO) {
-                                var sample = 1
-                                while (max(output.width, output.height) / sample > 1200) sample *= 2
-                                BitmapFactory.decodeFile(
-                                    output.file.path,
-                                    BitmapFactory.Options().apply { inSampleSize = sample },
-                                )
+                                    val scale = min(1.0, 1200.0 / max(w, h))
+                                    vm.studio.render(original, e, max(1, (w * scale).roundToInt()), max(1, (h * scale).roundToInt()))
+                                }.getOrNull()
                             }
-                        if (bm != null) value = bm
+                        }
+                        live?.let { Image(it.asImageBitmap(), "Edited image", Modifier.fillMaxSize()) }
+                            ?: Thumb(vm, p, 900, Modifier.fillMaxSize())
                     }
                 }
-            val modifier = Modifier.fillMaxWidth().height(240.dp)
-            (if (vm.image != null) preview ?: live else live)?.let {
-                Image(it.asImageBitmap(), "Edited image", modifier)
-            } ?: Thumb(vm, p, 640, modifier)
-        }
-    val editTools = listOf(
-        "Crop" to Icons.Outlined.Crop, "Rotate" to Icons.Outlined.RotateRight,
-        "Brightness" to Icons.Outlined.Brightness6, "Contrast" to Icons.Outlined.Tonality,
-        "Saturation" to Icons.Outlined.Opacity, "Filters" to Icons.Outlined.FilterVintage,
-        "Adjust" to Icons.Outlined.Tune, "Text" to Icons.Outlined.TextFields,
-    )
-    editTools.chunked(4).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            row.forEach { (label, icon) ->
-                val selected = tool == label
-                Surface(onClick = { tool = label }, modifier = Modifier.weight(1f),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                    color = if (selected) Gold.copy(alpha = .34f) else MaterialTheme.colorScheme.surface) {
-                    Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(icon, null, Modifier.size(23.dp))
-                        Text(label, style = MaterialTheme.typography.labelSmall)
+                if (expanded && p != null) {
+                    Surface(color = Color(0xff161719)) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                            when (tool) {
+                                "Crop" -> Row(Modifier.horizontalScroll(rememberScrollState())) {
+                                    listOf("Free", "1:1", "4:3", "16:9").forEach { name ->
+                                        TextButton({
+                                            ratio = name
+                                            if (name != "Free") {
+                                                val a = name.substringBefore(':').toFloat() / name.substringAfter(':').toFloat() / (p.width.toFloat() / p.height)
+                                                val w = min(1f, a)
+                                                val h = min(1f, 1 / a)
+                                                vm.change(e.copy(crop = Crop((1-w)/2, (1-h)/2, (1+w)/2, (1+h)/2), width = 0, height = 0))
+                                            }
+                                        }) { Text(name, color = if (ratio == name) Gold else Color.White) }
+                                    }
+                                }
+                                "Adjust" -> {
+                                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                                        listOf("Brightness", "Contrast", "Saturation").forEach { name ->
+                                            TextButton({ adjustment = name }) { Text(name, color = if (adjustment == name) Gold else Color.White) }
+                                        }
+                                    }
+                                    when (adjustment) {
+                                        "Brightness" -> Dial("Brightness", e.brightness, -1f..1f) { vm.change(e.copy(brightness = it)) }
+                                        "Contrast" -> Dial("Contrast", e.contrast, .2f..2f) { vm.change(e.copy(contrast = it)) }
+                                        else -> Dial("Saturation", e.saturation, 0f..2f) { vm.change(e.copy(saturation = it)) }
+                                    }
+                                }
+                                "Filters" -> Row { listOf("Natural", "Mono", "Warm").forEach { name ->
+                                    TextButton({ vm.change(e.copy(filter = name)) }) { Text(name, color = if (e.filter == name) Gold else Color.White) }
+                                } }
+                                "Text" -> OutlinedTextField(e.text, { vm.change(e.copy(text = it.take(160))) }, label = { Text("Caption") }, singleLine = true)
+                                "Rotate" -> Row {
+                                    TextButton({ vm.change(e.copy(rotation = (e.rotation + 90) % 360, width = 0, height = 0)) }) { Text("Rotate 90°") }
+                                    TextButton({ vm.change(e.copy(flip = !e.flip)) }) { Text("Flip horizontal") }
+                                }
+                                "More" -> Row {
+                                    TextButton({ picker.launch(arrayOf("image/*")) }) { Text("Select a photo") }
+                                    TextButton({ vm.reset(); ratio = "Free" }) { Text("Reset") }
+                                }
+                            }
+                        }
+                    }
+                }
+                val tools = listOf("Crop" to Icons.Outlined.Crop, "Adjust" to Icons.Outlined.Tune,
+                    "Filters" to Icons.Outlined.FilterVintage, "Rotate" to Icons.Outlined.RotateRight,
+                    "Text" to Icons.Outlined.TextFields, "More" to Icons.Outlined.GridView)
+                Surface(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(22.dp), color = Color(0xff161719)) {
+                    Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        tools.forEach { (name, icon) ->
+                            val selected = tool == name
+                            Surface(onClick = { expanded = if (selected) !expanded else true; tool = name },
+                                modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp),
+                                color = if (selected) Gold else Color.Transparent,
+                                contentColor = if (selected) Color.Black else Color.White) {
+                                Column(Modifier.padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(icon, name, Modifier.size(22.dp))
+                                    Text(name, fontSize = 10.sp, maxLines = 1)
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
-    }
-    when (tool) {
-        "Adjust" -> {
-            Dial("Brightness", e.brightness, -1f..1f) { vm.change(e.copy(brightness = it)) }
-            Dial("Contrast", e.contrast, 0.2f..2f) { vm.change(e.copy(contrast = it)) }
-            Dial("Saturation", e.saturation, 0f..2f) { vm.change(e.copy(saturation = it)) }
-        }
-        "Brightness" -> Dial("Brightness", e.brightness, -1f..1f) { vm.change(e.copy(brightness = it)) }
-        "Contrast" -> Dial("Contrast", e.contrast, .2f..2f) { vm.change(e.copy(contrast = it)) }
-        "Saturation" -> Dial("Saturation", e.saturation, 0f..2f) { vm.change(e.copy(saturation = it)) }
-        "Rotate" ->
-            Row {
-                OutlinedButton({
-                    vm.change(e.copy(rotation = (e.rotation + 90) % 360, width = 0, height = 0))
-                }) {
-                    Text("Rotate 90°")
+        if (save && p != null) AlertDialog(onDismissRequest = { save = false }, title = { Text("Export image") },
+            text = {
+                Column {
+                    Choice("Export format", e.format, listOf("JPG", "PNG")) { vm.change(e.copy(format = it)) }
+                    if (e.format == "JPG") Dial("JPG quality", e.quality.toFloat(), 1f..100f) { vm.change(e.copy(quality = it.roundToInt())) }
+                    if (vm.imageStatus.isNotEmpty()) Text(vm.imageStatus)
+                    vm.image?.let { output ->
+                        Text("${output.width} × ${output.height} · ${bytes(output.file.length())}")
+                        Export(vm, output, p.name.substringBeforeLast('.', p.name) + "_edited", connect)
+                    }
                 }
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton({ vm.change(e.copy(flip = !e.flip)) }) { Text("Flip horizontal") }
-            }
-        "Filters" ->
-            Choice("Filter", e.filter, listOf("Natural", "Mono", "Warm")) {
-                vm.change(e.copy(filter = it))
-            }
-        "Text" ->
-            OutlinedTextField(
-                e.text,
-                { vm.change(e.copy(text = it.take(160))) },
-                label = { Text("Caption") },
-                singleLine = true,
-            )
-    }
-    Row {
-        TextButton({ vm.history(true) }, enabled = vm.canUndo) { Text("Undo") }
-        TextButton({ vm.history(false) }, enabled = vm.canRedo) { Text("Redo") }
-        TextButton(vm::reset) { Text("Reset") }
-    }
-    HorizontalDivider()
-    Choice("Export format", e.format, listOf("JPG", "PNG")) { vm.change(e.copy(format = it)) }
-    if (e.format == "JPG")
-        Dial("JPG quality", e.quality.toFloat(), 1f..100f) {
-            vm.change(e.copy(quality = it.roundToInt()))
-        }
-    else Text("Lossless PNG · transparency preserved", style = MaterialTheme.typography.bodySmall)
-    Text("Original   ${p.width} × ${p.height} · ${bytes(p.bytes)}")
-    if (vm.imageStatus.isNotEmpty()) Text(vm.imageStatus)
-    vm.image?.let {
-        Text("Output   ${it.width} × ${it.height} · ${e.format} · ${bytes(it.file.length())}")
-        Export(vm, it, p.name.substringBeforeLast('.', p.name) + "_edited", connect)
+            }, confirmButton = { TextButton({ save = false }) { Text("Close") } })
     }
 }
 
 @Composable
-private fun CropView(vm: Workspace, p: Photo, e: Edit) {
-    var ratioName by remember(p) { mutableStateOf("Free") }
+private fun CropView(vm: Workspace, p: Photo, e: Edit, modifier: Modifier, ratioName: String) {
     val ratio =
         when (ratioName) {
             "1:1" -> 1f
@@ -182,27 +170,12 @@ private fun CropView(vm: Workspace, p: Photo, e: Edit) {
         }
     val aspect = p.width.toFloat() / p.height
     var draft by remember(e.crop, p) { mutableStateOf(e.crop) }
-    Choice("Crop ratio", ratioName, listOf("Free", "1:1", "4:3", "16:9")) {
-        ratioName = it
-        if (it != "Free") {
-            val a = it.substringBefore(':').toFloat() / it.substringAfter(':').toFloat() / aspect
-            val w = min(1f, a)
-            val h = min(1f, 1 / a)
-            vm.change(
-                e.copy(
-                    crop = Crop((1 - w) / 2, (1 - h) / 2, (1 + w) / 2, (1 + h) / 2),
-                    width = 0,
-                    height = 0,
-                )
-            )
-        }
-    }
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(250.dp),
+        modifier,
         contentAlignment = Alignment.Center,
     ) {
         val w = minOf(maxWidth, maxHeight * aspect)
-        Box(Modifier.size(w, (w / aspect).coerceAtMost(maxHeight)).clip(MaterialTheme.shapes.large)) {
+        Box(Modifier.size(w, (w / aspect).coerceAtMost(maxHeight))) {
             Thumb(vm, p, 900, Modifier.fillMaxSize())
             Canvas(
                 Modifier.fillMaxSize().pointerInput(p, e, ratio) {
@@ -280,5 +253,4 @@ private fun CropView(vm: Workspace, p: Photo, e: Edit) {
             }
         }
     }
-    Text("Drag a corner to crop. Drag inside to move.", style = MaterialTheme.typography.bodySmall)
 }
