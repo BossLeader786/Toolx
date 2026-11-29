@@ -16,6 +16,7 @@ data class Photo(
     val bytes: Long,
     val rotation: Int,
     val mirror: Boolean,
+    val format: String = if (name.endsWith(".png", true)) "PNG" else "JPG",
 )
 
 data class Crop(
@@ -101,6 +102,7 @@ class Studio(val context: Context) {
             bytes,
             rotation,
             exif?.isFlipped ?: false,
+            if (options.outMimeType == "image/png") "PNG" else "JPG",
         )
     }
 
