@@ -221,10 +221,10 @@ private fun App(vm: Workspace) {
                 }
                 Column(
                     Modifier.widthIn(max = 660.dp).fillMaxWidth()
-                        .verticalScroll(rememberScrollState()).padding(bottom = 24.dp)
+                        .then(if (tab in 4..12) Modifier.fillMaxHeight() else Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp))
                 ) {
                     ToolHeader(title, if (tab > 2) back else null, if (tab == 0) ({ vm.tab = 1 }) else null, null)
-                    Column(Modifier.padding(horizontal = 20.dp),
+                    Column(Modifier.padding(horizontal = 20.dp).then(if (tab in 4..12) Modifier.weight(1f) else Modifier),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         val open: (Int) -> Unit = { route ->
                             if (route > 3) vm.toolParent = tab
@@ -503,4 +503,25 @@ fun PrimaryAction(label: String, enabled: Boolean = true, action: () -> Unit) {
 @Composable
 fun DocumentAction(busy: Boolean, action: () -> Unit, hasPages: Boolean) {
     PrimaryAction(if (busy) "Generating…" else if (hasPages) "Create PDF" else "Add Images", !busy, action)
+}
+
+@Composable
+fun FileSelectionArea(label: String, subtitle: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
+    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(156.dp),
+        shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+            Icon(icon, null, Modifier.size(36.dp), tint = Red)
+            Text(label, fontWeight = FontWeight.Bold)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+fun ConfigurationCard(content: @Composable ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    }
 }
