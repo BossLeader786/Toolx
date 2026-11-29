@@ -186,13 +186,14 @@ class Workspace(app: Application) : AndroidViewModel(app) {
                     val file = studio.temp("png")
                     val bitmap = android.graphics.Bitmap.createBitmap(1080, 1080, android.graphics.Bitmap.Config.ARGB_8888)
                     try {
-                        bitmap.eraseColor(color)
+                        bitmap.eraseColor(android.graphics.Color.TRANSPARENT)
                         file.outputStream().use { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
                     } finally { bitmap.recycle() }
                     Photo(Uri.fromFile(file), "Background.png", 1080, 1080, file.length(), 0, false)
                 }
                 clearEditor()
                 photo = p
+                edit = fresh().copy(background = color)
                 render()
             } catch (e: Exception) {
                 notice = e.message ?: "Could not create background."
