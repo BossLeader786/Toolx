@@ -52,12 +52,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val vm: Workspace = viewModel()
-            val dark =
-                when (vm.defaults.theme) {
-                    "Dark" -> true
-                    "Light" -> false
-                    else -> isSystemInDarkTheme()
-                }
+            val dark = false
             LaunchedEffect(dark) {
                 val style =
                     if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -141,7 +136,7 @@ private fun App(vm: Workspace) {
                 try {
                     vm.storage.connect(uri)
                     vm.connected = true
-                    vm.notice = "Toolex folder connected."
+                    vm.notice = "Toolx folder connected."
                 } catch (e: Exception) {
                     vm.notice = e.message ?: "Folder access was denied."
                 }
@@ -196,7 +191,7 @@ private fun App(vm: Workspace) {
                     Modifier.widthIn(max = 660.dp).fillMaxWidth()
                         .verticalScroll(rememberScrollState()).padding(bottom = 24.dp)
                 ) {
-                    ToolHeader(title, if (tab > 2) back else null, if (tab == 0) ({ vm.tab = 1 }) else null, if (tab == 0) ({ vm.tab = 2 }) else null)
+                    ToolHeader(title, if (tab > 2) back else null, if (tab == 0) ({ vm.tab = 1 }) else null, null)
                     Column(Modifier.padding(horizontal = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         val open: (Int) -> Unit = { route ->
@@ -205,7 +200,7 @@ private fun App(vm: Workspace) {
                             vm.tab = route
                         }
                         when (tab) {
-                            0 -> { PremiumHero { open(1) }; Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Explore Tools", fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); TextButton({ open(1) }) { Text("View All →") } }; ToolGrid(homeTools, 3, open, homeStyle = true) }
+                            0 -> { PremiumHero { open(1) }; Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Explore Tools", fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)) }; ToolGrid(homeTools, 3, open, homeStyle = true) }
                             1 -> ToolCatalogue(false, open)
                             3, 13 -> { CategoryHero(tab == 13); ToolGrid(tools.filter { it.category == if (tab == 13) "Image" else "PDF" }, 3, open) }
                             2 -> Settings(vm) { explain = true }
@@ -224,7 +219,7 @@ private fun App(vm: Workspace) {
             title = { Text("Connect your export folder") },
             text = {
                 Text(
-                    "Open Internal storage. Choose Toolex, or create a folder named Toolex there. Tap “Use this folder”. Your images and PDFs stay there after uninstalling."
+                    "Open Internal storage. Choose Toolx, or create a folder named Toolx there. Tap “Use this folder”. Your images and PDFs stay there after uninstalling."
                 )
             },
             confirmButton = {
@@ -235,7 +230,7 @@ private fun App(vm: Workspace) {
                             if (android.os.Build.VERSION.SDK_INT >= 26)
                                 DocumentsContract.buildDocumentUri(
                                     "com.android.externalstorage.documents",
-                                    "primary:Toolex",
+                                    "primary:Toolx",
                                 )
                             else null
                         try {
@@ -443,30 +438,9 @@ fun Settings(vm: Workspace, connect: () -> Unit) {
     fun toggle(value: String) {
         section = if (section == value) "" else value
     }
-    Entry("Appearance", d.theme, Icons.Outlined.DarkMode) { toggle("theme") }
-    if (section == "theme")
-        Choice("Appearance", d.theme, listOf("System", "Light", "Dark")) {
-            vm.preferences(d.copy(theme = it))
-        }
-    Entry("PDF Options", "Default size, quality", Icons.Outlined.Description) { toggle("pdf") }
-    if (section == "pdf") {
-        Choice("Default page size", d.paper, sizes) { vm.preferences(d.copy(paper = it)) }
-        Dial("Default PDF quality", d.pdf.toFloat(), 10f..100f) {
-            vm.preferences(d.copy(pdf = it.toInt()))
-        }
-    }
-    Entry("Image Options", "Default format, JPG quality", Icons.Outlined.Image) { toggle("image") }
-    if (section == "image") {
-        Choice("Default image format", d.format, listOf("JPG", "PNG")) {
-            vm.preferences(d.copy(format = it))
-        }
-        Dial("Default JPG quality", d.jpg.toFloat(), 1f..100f) {
-            vm.preferences(d.copy(jpg = it.toInt()))
-        }
-    }
     Entry(
         "Save location",
-        "/storage/emulated/0/Toolex/ · " + if (vm.connected) "Connected" else "Connect folder",
+        "/storage/emulated/0/Toolx/ · " + if (vm.connected) "Connected" else "Connect folder",
         Icons.Outlined.Folder,
         connect,
     )
