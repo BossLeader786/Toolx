@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -51,14 +52,14 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
                         Spacer(Modifier.weight(1f))
                         IconButton({ vm.history(true) }, enabled = vm.canUndo) { Icon(Icons.Outlined.Undo, "Undo") }
                         IconButton({ vm.history(false) }, enabled = vm.canRedo) { Icon(Icons.Outlined.Redo, "Redo") }
-                        Button({ save = true }, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xff141413)), contentPadding = PaddingValues(horizontal = 14.dp)) { Text("Save") }
+                        Button({ save = true }, colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Color.White), contentPadding = PaddingValues(horizontal = 14.dp)) { Text("Save") }
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    if (p == null) Surface(Modifier.fillMaxSize().padding(12.dp), shape = RoundedCornerShape(18.dp),
+                    if (p == null) Surface(Modifier.fillMaxSize().padding(12.dp), shape = RoundedCornerShape(28.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                         Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Outlined.AddPhotoAlternate, null, Modifier.size(64.dp))
+                            Surface(shape = RoundedCornerShape(28.dp), color = Red.copy(alpha = .12f)) { Icon(Icons.Outlined.AddPhotoAlternate, null, Modifier.padding(24.dp).size(64.dp), tint = Red) }
                             Spacer(Modifier.height(16.dp))
                             Text("Add Image", fontSize = 26.sp, fontWeight = FontWeight.Bold)
                             Text("Tap to select a photo", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -68,7 +69,7 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
                             if (vm.importing) CircularProgressIndicator(Modifier.size(24.dp))
                         }
                     }
-                    else if (tool == "Crop" && expanded) CropView(vm, p, e, Modifier.fillMaxSize(), ratio)
+                    else if (tool == "Crop" && expanded) CropView(vm, p, e, Modifier.fillMaxSize().padding(12.dp), ratio)
                     else key(p) {
                         val source by produceState<Bitmap?>(null, p) {
                             value = withContext(Dispatchers.IO) { runCatching { vm.studio.decode(p, 1200) }.getOrNull() }
@@ -83,8 +84,8 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
                                 }.getOrNull()
                             }
                         }
-                        live?.let { Image(it.asImageBitmap(), "Edited image", Modifier.fillMaxSize()) }
-                            ?: Thumb(vm, p, 900, Modifier.fillMaxSize())
+                        live?.let { Image(it.asImageBitmap(), "Edited image", Modifier.fillMaxSize().padding(12.dp).clip(RoundedCornerShape(20.dp))) }
+                            ?: Thumb(vm, p, 900, Modifier.fillMaxSize().padding(12.dp).clip(RoundedCornerShape(20.dp)))
                     }
                 }
                 if (expanded && p != null) {
@@ -107,7 +108,7 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
                                 "Adjust" -> {
                                     Row(Modifier.horizontalScroll(rememberScrollState())) {
                                         listOf("Brightness", "Contrast", "Saturation").forEach { name ->
-                                            TextButton({ adjustment = name }) { Text(name, color = if (adjustment == name) Gold else Color.White) }
+                                            TextButton({ adjustment = name }) { Text(name, color = if (adjustment == name) Gold else MaterialTheme.colorScheme.onSurface) }
                                         }
                                     }
                                     when (adjustment) {
@@ -117,7 +118,7 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
                                     }
                                 }
                                 "Filters" -> Row { listOf("Natural", "Mono", "Warm").forEach { name ->
-                                    TextButton({ vm.change(e.copy(filter = name)) }) { Text(name, color = if (e.filter == name) Gold else Color.White) }
+                                    TextButton({ vm.change(e.copy(filter = name)) }) { Text(name, color = if (e.filter == name) Gold else MaterialTheme.colorScheme.onSurface) }
                                 } }
                                 "Text" -> OutlinedTextField(e.text, { vm.change(e.copy(text = it.take(160))) }, label = { Text("Caption") }, singleLine = true)
                                 "Rotate" -> Row {
@@ -137,14 +138,14 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
                     "Filters" to Icons.Outlined.FilterVintage, "Rotate" to Icons.Outlined.RotateRight,
                     "Text" to Icons.Outlined.TextFields, "Background" to Icons.Outlined.Palette)
                 Surface(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                    shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 3.dp) {
                     Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                         tools.forEach { (name, icon) ->
                             val selected = tool == name
                             Surface(onClick = { expanded = if (selected) !expanded else true; tool = name },
                                 modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp),
-                                color = if (selected) Gold else Color.Transparent,
-                                contentColor = if (selected) Color.Black else Color.White) {
+                                color = if (selected && expanded) Red.copy(alpha = .14f) else Color.Transparent,
+                                contentColor = if (selected && expanded) Red else MaterialTheme.colorScheme.onSurface) {
                                 Column(Modifier.padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(icon, name, Modifier.size(22.dp))
                                     Text(name, fontSize = 10.sp, maxLines = 1)
