@@ -100,19 +100,18 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun OpeningArtwork() {
     val opacity = remember { Animatable(1f) }
-    LaunchedEffect(Unit) { opacity.animateTo(0f, tween(420)) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(450); opacity.animateTo(0f, tween(420)) }
     if (opacity.value <= 0f) return
     Box(Modifier.fillMaxSize().alpha(opacity.value).background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Canvas(Modifier.size(82.dp)) {
-                val r = size.width / 2
-                drawArc(Ink, 180f, 90f, true, Offset.Zero, size)
-                drawRect(Gold, Offset(r, r * .75f), Size(r, r * .4f))
-                drawRect(Blue, Offset(r, r * 1.15f), Size(r, r * .85f))
-                drawArc(Red, 270f, 90f, true, Offset(0f, r), size)
+            Box(Modifier.size(112.dp)) {
+                Box(Modifier.align(Alignment.TopStart).offset(x = 12.dp, y = 8.dp).size(46.dp, 78.dp).clip(RoundedCornerShape(40.dp)).background(Brush.verticalGradient(listOf(Red, Color(0xffb90927)))))
+                Box(Modifier.align(Alignment.BottomEnd).offset(x = (-12).dp, y = (-8).dp).size(46.dp, 78.dp).clip(RoundedCornerShape(40.dp)).background(Brush.verticalGradient(listOf(Blue, Gold))))
             }
-            Text("Toolx", fontWeight = FontWeight.Black, fontSize = 40.sp)
+            Text(buildAnnotatedString { append("Tool"); withStyle(SpanStyle(color = Red)) { append("x") } }, fontWeight = FontWeight.Black, fontSize = 56.sp)
+            Text("ALL TOOLS IN ONE", letterSpacing = 3.sp, fontSize = 12.sp)
+
         }
     }
 }
@@ -332,7 +331,8 @@ private fun ToolGrid(items: List<Tool>, columns: Int, open: (Int) -> Unit, homeS
 
 @Composable
 fun Entry(title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 1.dp) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -345,7 +345,7 @@ fun Entry(title: String, subtitle: String, icon: ImageVector, onClick: () -> Uni
             }
             Icon(Icons.Outlined.ChevronRight, null, Modifier.size(19.dp))
         }
-        HorizontalDivider(thickness = 0.5.dp)
+    }
     }
 }
 
