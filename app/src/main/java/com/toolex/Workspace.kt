@@ -100,11 +100,10 @@ class Workspace(app: Application) : AndroidViewModel(app) {
     }
 
     init {
-        val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
-        File(app.cacheDir, "toolex")
-            .listFiles()
-            ?.filter { it.lastModified() < cutoff }
-            ?.forEach { it.delete() }
+        viewModelScope.launch(Dispatchers.IO) {
+            val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+            File(app.cacheDir, "toolex").listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
+        }
     }
 
     fun preferences(d: Defaults) {
@@ -231,7 +230,7 @@ class Workspace(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch {
                 var pending: Product? = null
                 try {
-                    delay(200)
+                    delay(550)
                     engine.withLock {
                         withContext(Dispatchers.IO) { pending = studio.encode(p, settings) }
                     }
