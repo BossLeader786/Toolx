@@ -110,7 +110,7 @@ private fun OpeningArtwork(onHome: () -> Unit, onFinished: () -> Unit) {
     LaunchedEffect(Unit) {
         clock.animateTo(1.55f, tween(1550, easing = LinearEasing))
         onHome()
-        clock.animateTo(2.35f, tween(800, easing = LinearEasing))
+        clock.animateTo(1.95f, tween(400, easing = LinearEasing))
         onFinished()
     }
     fun phase(start: Float, duration: Float): Float =
@@ -118,7 +118,7 @@ private fun OpeningArtwork(onHome: () -> Unit, onFinished: () -> Unit) {
     fun mix(a: Float, b: Float, p: Float) = a + (b - a) * p
     val palette = remember { listOf(Color(0xffe82340), Color(0xffe5ac52), Color(0xff17477f)) }
     BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer {
-        alpha = 1f - phase(1.55f, .8f)
+        alpha = 1f - phase(1.55f, .4f)
     }.background(Cream)) {
         Canvas(Modifier.fillMaxSize()) {
             val unit = size.width / 530f
@@ -134,16 +134,12 @@ private fun OpeningArtwork(onHome: () -> Unit, onFinished: () -> Unit) {
                 }
             }
         }
-        val reveal = phase(.7f,.65f)
-        val move = phase(1.55f,.8f)
-        val titleSize = mix(72f,36f,move)
-        Column(Modifier.align(Alignment.TopStart)
-            .offset(x = (maxWidth * .5f - 92.dp) * (1f-move) + 20.dp * move,
-                y = maxHeight * .48f * (1f-move) + 14.dp * move)
-            .graphicsLayer { alpha = reveal }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.align(Alignment.TopCenter)
+            .offset(y = maxHeight * .48f)
+            .graphicsLayer { alpha = phase(.7f,.65f) }, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(buildAnnotatedString { append("Tool"); withStyle(SpanStyle(color = Red)) { append("x") } },
-                fontWeight = FontWeight.Black, fontSize = titleSize.sp, letterSpacing = (-2).sp)
-            Text("ALL TOOLS IN ONE", Modifier.graphicsLayer { alpha = 1f-move }, letterSpacing = 3.sp, fontSize = 12.sp)
+                fontWeight = FontWeight.Black, fontSize = 72.sp, letterSpacing = (-2).sp)
+            Text("ALL TOOLS IN ONE", letterSpacing = 3.sp, fontSize = 12.sp)
         }
     }
 }
@@ -173,6 +169,11 @@ private fun App(vm: Workspace) {
     val roots = listOf("Home", "Tools", "Settings")
     val icons = listOf(Icons.Outlined.Home, Icons.Outlined.GridView, Icons.Outlined.Settings)
     val tab = vm.tab
+    var previousTab by remember { mutableIntStateOf(tab) }
+    val from = remember(tab) { previousTab }
+    SideEffect { previousTab = tab }
+    val toolTransition = from > 2 || tab > 2
+    val returning = from > 2 && (tab <= 2 || tab == vm.toolParent)
     val back = { if (tab == 6 && vm.photo != null) vm.clearEditor() else vm.tab = if (tab > 3 && tab != 13) vm.toolParent else 0 }
     BackHandler(tab != 0, onBack = back)
     Scaffold(
@@ -195,11 +196,14 @@ private fun App(vm: Workspace) {
             }
         },
     ) { padding ->
-        val entrance = remember(tab) { Animatable(0f) }
-        LaunchedEffect(tab) { entrance.animateTo(1f, tween(230, easing = FastOutSlowInEasing)) }
+        val entrance = remember(tab) { Animatable(if (from == tab) 1f else 0f) }
+        LaunchedEffect(tab) {
+            entrance.animateTo(1f, tween(if (toolTransition) 310 else 180, easing = FastOutSlowInEasing))
+        }
+        // Animate only the active workspace: never run two editors or PDF screens together.
         Box(Modifier.fillMaxSize().graphicsLayer {
-            alpha = .82f + .18f * entrance.value
-            translationY = 6.dp.toPx() * (1f - entrance.value)
+            alpha = entrance.value
+            translationX = if (toolTransition) (if (returning) -1f else 1f) * 24.dp.toPx() * (1f - entrance.value) else 0f
         }) {
         if (tab == 6) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding)) {
