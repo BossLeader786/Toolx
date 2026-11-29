@@ -3,6 +3,10 @@ package com.toolex
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -46,10 +50,16 @@ fun ImageUtility(vm: Workspace, resize: Boolean, connect: () -> Unit) {
             }
         }
     }
-    OutlinedButton({ picker.launch(arrayOf("image/*")) }, enabled = !busy) { Text("Select Image") }
+    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Text("Image", style = MaterialTheme.typography.titleMedium)
+    if (photo == null) FileSelectionArea("Select Image", "Tap to select an image", Icons.Outlined.Image, !busy) { picker.launch(arrayOf("image/*")) }
+    else OutlinedButton({ picker.launch(arrayOf("image/*")) }, enabled = !busy) { Text("Select Image") }
     photo?.let { source ->
         Thumb(vm, source, 720, Modifier.fillMaxWidth().height(190.dp))
         Text("Original · ${source.width} × ${source.height} · ${bytes(source.bytes)}")
+        Text("Image configuration", style = MaterialTheme.typography.titleMedium)
+        ConfigurationCard {
         if (resize) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Pixels", "Percentage").forEachIndexed { index, text ->
@@ -104,6 +114,18 @@ fun ImageUtility(vm: Workspace, resize: Boolean, connect: () -> Unit) {
                 output = null
             }
         }
+        }
+        output?.let {
+            Text("Output · ${it.width} × ${it.height} · ${bytes(it.file.length())}")
+            Export(vm, it, source.name.substringBeforeLast('.') + if (resize) "_resized" else "_converted", connect)
+        }
+    }
+    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+    val source = photo
+    if (source != null) {
         PrimaryAction(if (resize) "Resize" else "Convert", !busy) {
             scope.launch {
                 busy = true
@@ -137,11 +159,7 @@ fun ImageUtility(vm: Workspace, resize: Boolean, connect: () -> Unit) {
                 }
             }
         }
-        output?.let {
-            Text("Output · ${it.width} × ${it.height} · ${bytes(it.file.length())}")
-            Export(vm, it, source.name.substringBeforeLast('.') + if (resize) "_resized" else "_converted", connect)
-        }
+    } else PrimaryAction(if (resize) "Resize" else "Convert", false) {}
     }
-    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+    }
 }
