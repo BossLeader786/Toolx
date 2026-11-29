@@ -39,6 +39,7 @@ data class Edit(
     val locked: Boolean = true,
     val format: String = "JPG",
     val quality: Int = 88,
+    val background: Int? = null,
 )
 
 data class Product(
@@ -185,7 +186,8 @@ class Studio(val context: Context) {
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         try {
             val canvas = Canvas(bitmap)
-            if (jpg) canvas.drawColor(Color.WHITE)
+            if (edit.background != null) canvas.drawColor(edit.background)
+            else if (jpg) canvas.drawColor(Color.WHITE)
             val matrix =
                 ColorMatrix().apply {
                     setSaturation(if (edit.filter == "Mono") 0f else edit.saturation)
