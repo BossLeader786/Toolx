@@ -4,6 +4,13 @@ import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextAlign
 import android.provider.DocumentsContract
@@ -24,8 +31,6 @@ import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.scale
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
@@ -87,7 +92,12 @@ class MainActivity : ComponentActivity() {
             ) {
                 Box(Modifier.fillMaxSize()) {
                     var ready by rememberSaveable { mutableStateOf(savedInstanceState != null) }
-                    if (ready) App(vm) else OpeningArtwork { ready = true }
+                    var showOpening by rememberSaveable { mutableStateOf(!ready) }
+                    if (ready) App(vm)
+                    if (showOpening) OpeningArtwork(
+                        onHome = { ready = true },
+                        onFinished = { showOpening = false }
+                    )
                 }
             }
         }
@@ -95,34 +105,46 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun OpeningArtwork(onFinished: () -> Unit) {
-    val progress = remember { Animatable(0f) }
+private fun OpeningArtwork(onHome: () -> Unit, onFinished: () -> Unit) {
+    val clock = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        progress.animateTo(1f, tween(650))
+        clock.animateTo(1.55f, tween(1550, easing = LinearEasing))
+        onHome()
+        clock.animateTo(2.35f, tween(800, easing = LinearEasing))
         onFinished()
     }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        RibbonArt(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.43f))
-        Column(Modifier.align(Alignment.Center).offset(y = (-38).dp).scale(.88f + .12f * progress.value), horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(painterResource(R.drawable.ic_launcher_foreground), "Toolx logo", Modifier.size(170.dp))
-            Text(buildAnnotatedString { append("Tool"); withStyle(SpanStyle(color = Red)) { append("x") } }, fontWeight = FontWeight.Black, fontSize = 72.sp, letterSpacing = (-4).sp)
-            Text("ALL TOOLS IN ONE", letterSpacing = 3.5.sp, fontSize = 12.sp)
+    fun phase(start: Float, duration: Float): Float =
+        FastOutSlowInEasing.transform(((clock.value - start) / duration).coerceIn(0f, 1f))
+    fun mix(a: Float, b: Float, p: Float) = a + (b - a) * p
+    val palette = remember { listOf(Color(0xffe82340), Color(0xffe5ac52), Color(0xff17477f)) }
+    BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer {
+        alpha = 1f - phase(1.55f, .8f)
+    }.background(Cream)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val unit = size.width / 530f
+            for (i in 0..2) {
+                val p = phase(.1f + i * .09f, .9f)
+                val q = phase(.45f + i * .06f, .85f)
+                val x = mix(175f + i * 90f, listOf(210f,272f,318f)[i], q) * unit
+                val y = size.height * .38f + (mix(390f, listOf(320f,390f,352f)[i], q) - 355f + 12f * (1f-p)) * unit
+                val w = mix(56f, listOf(96f,84f,96f)[i], q) * unit
+                val h = mix(56f, listOf(176f,160f,176f)[i], q) * unit
+                rotate(listOf(42f,22f,38f)[i] * q, Offset(x,y)) {
+                    drawRoundRect(palette[i], Offset(x-w/2,y-h/2), Size(w,h), CornerRadius(w/2), alpha = p)
+                }
+            }
         }
-        LinearProgressIndicator(progress = { progress.value }, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 78.dp).width(174.dp).height(8.dp).clip(RoundedCornerShape(50)), color = Red, trackColor = MaterialTheme.colorScheme.outlineVariant)
-    }
-}
-
-@Composable
-private fun RibbonArt(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val w = size.width; val h = size.height
-        fun ribbon(y: Float, end: Float, depth: Float): Path = Path().apply {
-            moveTo(0f,h*y); cubicTo(w*.35f,h*(y-.45f),w*.60f,h*(y+.35f),w,h*end)
-            lineTo(w,h*(end+depth)); cubicTo(w*.65f,h*(y+.55f),w*.20f,h*(y-.12f),0f,h*(y+depth)); close()
+        val reveal = phase(.7f,.65f)
+        val move = phase(1.55f,.8f)
+        val titleSize = mix(72f,36f,move)
+        Column(Modifier.align(Alignment.TopStart)
+            .offset(x = (maxWidth * .5f - 92.dp) * (1f-move) + 20.dp * move,
+                y = maxHeight * .48f * (1f-move) + 14.dp * move)
+            .graphicsLayer { alpha = reveal }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(buildAnnotatedString { append("Tool"); withStyle(SpanStyle(color = Red)) { append("x") } },
+                fontWeight = FontWeight.Black, fontSize = titleSize.sp, letterSpacing = (-2).sp)
+            Text("ALL TOOLS IN ONE", Modifier.graphicsLayer { alpha = 1f-move }, letterSpacing = 3.sp, fontSize = 12.sp)
         }
-        drawPath(ribbon(.32f,.02f,.24f), Brush.linearGradient(listOf(Color(0xffffe5d8),Gold.copy(alpha=.65f))))
-        drawPath(ribbon(.43f,.39f,.29f), Brush.linearGradient(listOf(Red,Color(0xffffc6c6),Color.Transparent)))
-        drawPath(ribbon(.88f,.45f,.4f), Brush.linearGradient(listOf(Color.Transparent,Color(0xff124f9b))))
     }
 }
 
@@ -161,7 +183,7 @@ private fun App(vm: Workspace) {
                     Row(Modifier.padding(7.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         roots.forEachIndexed { i, title ->
                             val selected = tab == i
-                            val emphasis by animateFloatAsState(if (selected) 1f else 0f, label = "navigation")
+                            val emphasis by animateFloatAsState(if (selected) 1f else 0f, tween(220, easing = FastOutSlowInEasing), label = "navigation")
                             Column(Modifier.weight(1f).height(62.dp).testTag("nav-$i").clip(RoundedCornerShape(32.dp)).background(Brush.verticalGradient(listOf(Red.copy(alpha = emphasis), Color(0xffbc1029).copy(alpha = emphasis)))).clickable { vm.tab = i }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 val tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
                                 Icon(icons[i], null, Modifier.size(25.dp), tint = tint)
@@ -173,6 +195,12 @@ private fun App(vm: Workspace) {
             }
         },
     ) { padding ->
+        val entrance = remember(tab) { Animatable(0f) }
+        LaunchedEffect(tab) { entrance.animateTo(1f, tween(230, easing = FastOutSlowInEasing)) }
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            alpha = .82f + .18f * entrance.value
+            translationY = 6.dp.toPx() * (1f - entrance.value)
+        }) {
         if (tab == 6) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding)) {
                 EditorScreen(vm) { explain = true }
@@ -211,6 +239,7 @@ private fun App(vm: Workspace) {
                     }
                 }
             }
+        }
         }
     }
     if (explain)
@@ -433,7 +462,6 @@ fun Dial(
 
 @Composable
 fun Settings(vm: Workspace, connect: () -> Unit) {
-    val d = vm.defaults
     var section by rememberSaveable { mutableStateOf("") }
     fun toggle(value: String) {
         section = if (section == value) "" else value
