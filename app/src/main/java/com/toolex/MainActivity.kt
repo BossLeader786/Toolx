@@ -4,9 +4,7 @@ import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.style.TextAlign
 import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
@@ -23,8 +21,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
@@ -62,7 +58,7 @@ class MainActivity : ComponentActivity() {
                     "Light" -> false
                     else -> isSystemInDarkTheme()
                 }
-            SideEffect {
+            LaunchedEffect(dark) {
                 val style =
                     if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                     else
@@ -95,8 +91,8 @@ class MainActivity : ComponentActivity() {
                         )
             ) {
                 Box(Modifier.fillMaxSize()) {
-                    App(vm)
-                    if (savedInstanceState == null) OpeningArtwork()
+                    var ready by rememberSaveable { mutableStateOf(savedInstanceState != null) }
+                    if (ready) App(vm) else OpeningArtwork { ready = true }
                 }
             }
         }
@@ -104,15 +100,13 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun OpeningArtwork() {
+private fun OpeningArtwork(onFinished: () -> Unit) {
     val progress = remember { Animatable(0f) }
-    val opacity = remember { Animatable(1f) }
     LaunchedEffect(Unit) {
-        progress.animateTo(1f, tween(1050))
-        opacity.animateTo(0f, tween(350))
+        progress.animateTo(1f, tween(650))
+        onFinished()
     }
-    if (opacity.value <= 0f) return
-    Box(Modifier.fillMaxSize().alpha(opacity.value).background(MaterialTheme.colorScheme.background)) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         RibbonArt(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.43f))
         Column(Modifier.align(Alignment.Center).offset(y = (-38).dp).scale(.88f + .12f * progress.value), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(128.dp, 118.dp)) {
@@ -144,7 +138,6 @@ private fun RibbonArt(modifier: Modifier = Modifier) {
 @Composable
 private fun App(vm: Workspace) {
     val snackbar = remember { SnackbarHostState() }
-    val context = LocalContext.current
     var explain by rememberSaveable { mutableStateOf(false) }
     val folder =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
