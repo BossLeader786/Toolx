@@ -18,6 +18,10 @@ class WorkspaceUiTest {
     @Test
     fun navigateEditAndChangeTheme() {
         ui.onNodeWithText("Image Editor", substring = false).performClick()
+        ui.onNodeWithText("Select Image").assertIsDisplayed()
+        ui.onNodeWithText("Save", substring = false).assertDoesNotExist()
+        ui.onNodeWithText("Create Color Background").performClick()
+        ui.onNodeWithContentDescription("Background color 0").performClick()
         ui.waitUntil(30000) {
             ui.onAllNodesWithText("Save", substring = false).fetchSemanticsNodes().any { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Disabled) == null }
         }
@@ -26,6 +30,8 @@ class WorkspaceUiTest {
         ui.onNodeWithText("Save", substring = false).performClick()
         ui.onNodeWithText("Export image").assertIsDisplayed()
         ui.onNodeWithText("Close").performClick()
+        ui.onNodeWithContentDescription("Back").performClick()
+        ui.onNodeWithText("Select Image").assertIsDisplayed()
         ui.onNodeWithContentDescription("Back").performClick()
         ui.onNodeWithTag("nav-2").performClick()
         ui.onNodeWithText("Appearance").performScrollTo().performClick()
