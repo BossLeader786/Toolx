@@ -200,7 +200,7 @@ private fun App(vm: Workspace) {
                             vm.tab = route
                         }
                         when (tab) {
-                            0 -> { PremiumHero { open(1) }; Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Explore Tools", fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)) }; ToolGrid(homeTools, 3, open, homeStyle = true) }
+                            0 -> { PremiumHero { open(1) }; Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text("Explore Tools", fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)) }; ToolGrid(homeTools, 3, open, homeStyle = true) }
                             1 -> ToolCatalogue(false, open)
                             3, 13 -> { CategoryHero(tab == 13); ToolGrid(tools.filter { it.category == if (tab == 13) "Image" else "PDF" }, 3, open) }
                             2 -> Settings(vm) { explain = true }
@@ -258,13 +258,13 @@ private val tools = listOf(
     Tool("Protect PDF", 12, Icons.Outlined.Lock, Color(0xffbd155f), "PDF"),
     Tool("Image Editor", 6, Icons.Outlined.Crop, Blue, "Image"),
     Tool("Image Resize", 9, Icons.Outlined.AspectRatio, Color(0xff7851de), "Image"),
-    Tool("Image Converter", 10, Icons.Outlined.Transform, Color(0xff9a6400), "Image"),
-    Tool("Settings", 2, Icons.Outlined.Settings, Blue, "More"),
+    Tool("PNG ↔ JPG", 10, Icons.Outlined.Transform, Color(0xff9a6400), "Image"),
 )
 private val homeTools = listOf(
+    tools[3], tools[4].copy(color = Gold), tools[0].copy(color = Gold),
     Tool("Image Tools", 13, Icons.Outlined.Image, Red, "Image"),
     Tool("PDF Tools", 3, Icons.Outlined.Description, Blue, "PDF"),
-    tools[4].copy(color = Gold), tools[6].copy(color = Color(0xff7851de)), tools[3], tools[0].copy(color = Gold)
+    tools[6].copy(color = Color(0xff7851de))
 )
 
 @Composable
@@ -321,7 +321,7 @@ private fun ToolCatalogue(pdfOnly: Boolean, open: (Int) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search tools") }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, shape = RoundedCornerShape(24.dp))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("All", "PDF", "Image", "More").forEach { name ->
+        listOf("All", "PDF", "Image").forEach { name ->
             FilterChip(category == name, { category = name }, { Text(name) })
         }
     }
