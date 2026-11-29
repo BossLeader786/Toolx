@@ -166,6 +166,40 @@ class Workspace(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun clearEditor() {
+        editing?.cancel()
+        retire(image)
+        image = null
+        photo = null
+        undo.clear()
+        redo.clear()
+        edit = fresh()
+        imageStatus = ""
+    }
+
+    fun colorCanvas(color: Int) {
+        if (importing) return
+        viewModelScope.launch {
+            importing = true
+            try {
+                val p = withContext(Dispatchers.IO) {
+                    val file = studio.temp("png")
+                    val bitmap = android.graphics.Bitmap.createBitmap(1080, 1080, android.graphics.Bitmap.Config.ARGB_8888)
+                    try {
+                        bitmap.eraseColor(color)
+                        file.outputStream().use { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
+                    } finally { bitmap.recycle() }
+                    Photo(Uri.fromFile(file), "Background.png", 1080, 1080, file.length(), 0, false)
+                }
+                clearEditor()
+                photo = p
+                render()
+            } catch (e: Exception) {
+                notice = e.message ?: "Could not create background."
+            } finally { importing = false }
+        }
+    }
+
     fun change(e: Edit) {
         if (e == edit) return
         if (undo.size >= 60) undo.removeAt(0)
