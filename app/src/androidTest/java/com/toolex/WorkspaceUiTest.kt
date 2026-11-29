@@ -2,6 +2,7 @@ package com.toolex
 
 import android.provider.DocumentsContract
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -18,11 +19,14 @@ class WorkspaceUiTest {
     fun navigateEditAndChangeTheme() {
         ui.onNodeWithText("Image Editor", substring = false).performClick()
         ui.waitUntil(30000) {
-            ui.onAllNodesWithText("Output   ", substring = true).fetchSemanticsNodes().isNotEmpty()
+            ui.onAllNodesWithText("Save", substring = false).fetchSemanticsNodes().any { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Disabled) == null }
         }
-        ui.onNodeWithText("Rotate", substring = false).performScrollTo().performClick()
-        ui.onNodeWithText("Rotate 90°").performScrollTo().performClick()
-        ui.onNodeWithContentDescription("Back").performScrollTo().performClick()
+        ui.onNodeWithText("Rotate", substring = false).performClick()
+        ui.onNodeWithText("Rotate 90°").performClick()
+        ui.onNodeWithText("Save", substring = false).performClick()
+        ui.onNodeWithText("Export image").assertIsDisplayed()
+        ui.onNodeWithText("Close").performClick()
+        ui.onNodeWithContentDescription("Back").performClick()
         ui.onNodeWithTag("nav-2").performClick()
         ui.onNodeWithText("Appearance").performScrollTo().performClick()
         ui.onAllNodesWithText("System").onLast().performClick()
