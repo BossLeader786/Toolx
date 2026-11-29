@@ -23,7 +23,7 @@ class WorkspaceUiTest {
         ui.onNodeWithText("Rotate", substring = false).performScrollTo().performClick()
         ui.onNodeWithText("Rotate 90°").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Back").performScrollTo().performClick()
-        ui.onNodeWithText("Settings", substring = false).performClick()
+        ui.onNodeWithTag("nav-2").performClick()
         ui.onNodeWithText("Appearance").performScrollTo().performClick()
         ui.onAllNodesWithText("System").onLast().performClick()
         ui.onNodeWithText("Dark").performClick()
@@ -46,7 +46,7 @@ class WorkspaceUiTest {
         )
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         device.executeShellCommand("mkdir -p /sdcard/Toolex")
-        ui.onNodeWithText("Settings", substring = false).performClick()
+        ui.onNodeWithTag("nav-2").performClick()
         ui.onNodeWithText("Save location").performScrollTo().performClick()
         ui.onNodeWithText("Choose folder").performClick()
         fun button(names: String): UiObject2? =

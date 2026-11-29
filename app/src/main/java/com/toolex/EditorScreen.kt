@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -201,7 +202,7 @@ private fun CropView(vm: Workspace, p: Photo, e: Edit) {
         contentAlignment = Alignment.Center,
     ) {
         val w = minOf(maxWidth, maxHeight * aspect)
-        Box(Modifier.size(w, (w / aspect).coerceAtMost(maxHeight))) {
+        Box(Modifier.size(w, (w / aspect).coerceAtMost(maxHeight)).clip(MaterialTheme.shapes.large)) {
             Thumb(vm, p, 900, Modifier.fillMaxSize())
             Canvas(
                 Modifier.fillMaxSize().pointerInput(p, e, ratio) {
@@ -265,9 +266,15 @@ private fun CropView(vm: Workspace, p: Photo, e: Edit) {
                 val r = draft.right * size.width
                 val b = draft.bottom * size.height
                 drawRect(Color.White, Offset(l, t), Size(r - l, b - t), style = Stroke(2.dp.toPx()))
+                for (part in listOf(1f / 3, 2f / 3)) {
+                    val x = l + (r - l) * part
+                    val y = t + (b - t) * part
+                    drawLine(Color.White.copy(alpha = .65f), Offset(x, t), Offset(x, b), 1.dp.toPx())
+                    drawLine(Color.White.copy(alpha = .65f), Offset(l, y), Offset(r, y), 1.dp.toPx())
+                }
                 for (x in listOf(l, r)) for (y in listOf(t, b)) drawCircle(
-                    Gold,
-                    6.dp.toPx(),
+                    Color.White,
+                    5.dp.toPx(),
                     Offset(x, y),
                 )
             }

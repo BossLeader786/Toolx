@@ -31,6 +31,9 @@ import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import java.io.File
 import java.util.UUID
+import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.math.max
 import kotlinx.coroutines.*
 
@@ -76,7 +79,8 @@ internal class PdfOperations(private val studio: Studio) {
     ): Product {
         val input = inputs.first()
         val image = route == 7
-        val ext = if (image) "jpg" else "pdf"
+        val allPages = image && first == -1
+        val ext = if (allPages) "zip" else if (image) "jpg" else "pdf"
         val output = studio.temp(ext)
         try {
             when (route) {
@@ -118,7 +122,8 @@ internal class PdfOperations(private val studio: Studio) {
             }
             currentCoroutineContext().ensureActive()
             check(output.length() > 0) { "The output file is empty." }
-            return Product(output, ext, if (image) "image/jpeg" else "application/pdf")
+            val mime = if (allPages) "application/zip" else if (image) "image/jpeg" else "application/pdf"
+            return Product(output, ext, mime)
         } catch (e: Throwable) {
             output.delete()
             throw e
@@ -166,23 +171,46 @@ internal class PdfOperations(private val studio: Studio) {
         if (output.length() >= input.length()) input.copyTo(output, overwrite = true)
     }
 
-    private fun render(input: File, output: File, page: Int) {
-        PdfRenderer(ParcelFileDescriptor.open(input, ParcelFileDescriptor.MODE_READ_ONLY)).use { doc ->
-            require(page in 1..doc.pageCount) { "Select a valid page number." }
-            doc.openPage(page - 1).use { source ->
-                val scale = 1800.0 / max(source.width, source.height)
-                val bitmap = Bitmap.createBitmap(max(1, (source.width * scale).toInt()),
-                    max(1, (source.height * scale).toInt()), Bitmap.Config.ARGB_8888)
-                try {
-                    bitmap.eraseColor(Color.WHITE)
-                    source.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    output.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it)) }
-                } finally {
-                    bitmap.recycle()
+    private suspend fun render(input: File, output: File, page: Int) {
+        val fd = ParcelFileDescriptor.open(input, ParcelFileDescriptor.MODE_READ_ONLY)
+        val renderer = try {
+            PdfRenderer(fd)
+        } catch (e: Throwable) {
+            fd.close()
+            throw e
+        }
+        renderer.use { doc ->
+            if (page == -1) {
+                ZipOutputStream(output.outputStream().buffered()).use { zip ->
+                    for (index in 0 until doc.pageCount) {
+                        currentCoroutineContext().ensureActive()
+                        zip.putNextEntry(ZipEntry("page-${(index + 1).toString().padStart(4, '0')}.jpg"))
+                        renderPage(doc, index, zip)
+                        zip.closeEntry()
+                    }
                 }
+            } else {
+                require(page in 1..doc.pageCount) { "Select a valid page number." }
+                output.outputStream().use { renderPage(doc, page - 1, it) }
             }
         }
     }
+
+    private fun renderPage(doc: PdfRenderer, index: Int, output: OutputStream) {
+        doc.openPage(index).use { source ->
+            val scale = 1800.0 / max(source.width, source.height)
+            val bitmap = Bitmap.createBitmap(max(1, (source.width * scale).toInt()),
+                max(1, (source.height * scale).toInt()), Bitmap.Config.ARGB_8888)
+            try {
+                bitmap.eraseColor(Color.WHITE)
+                source.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, output))
+            } finally {
+                bitmap.recycle()
+            }
+        }
+    }
+
 }
 
 @Composable
@@ -194,6 +222,7 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var level by remember { mutableIntStateOf(1) }
+    var allPages by remember { mutableStateOf(true) }
     var first by remember { mutableStateOf("1") }
     var last by remember { mutableStateOf("1") }
     var password by remember { mutableStateOf("") }
@@ -263,7 +292,13 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
         }
         Text(listOf("Best quality", "Balanced", "Smallest size")[level])
     }
-    if (route == 7 || route == 11) {
+    if (route == 7) {
+        Choice("Pages", if (allPages) "All pages (ZIP)" else "One page (JPG)",
+            listOf("All pages (ZIP)", "One page (JPG)")) {
+            if (!busy) { allPages = it == "All pages (ZIP)"; result = null }
+        }
+    }
+    if ((route == 7 && !allPages) || route == 11) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(first, { first = it; result = null }, Modifier.weight(1f),
                 label = { Text(if (route == 7) "Page number" else "First page") }, enabled = !busy,
@@ -277,7 +312,7 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
         label = { Text("Open password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
     val action = when (route) {
         4 -> "Compress"
-        7 -> "Export Page"
+        7 -> if (allPages) "Export Images" else "Export Page"
         8 -> "Merge PDFs"
         11 -> "Extract Pages"
         else -> "Protect PDF"
@@ -290,7 +325,7 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
             var pending: Product? = null
             try {
                 withContext(Dispatchers.IO) {
-                    pending = engine.process(route, inputs, level, first.toIntOrNull() ?: 0,
+                    pending = engine.process(route, inputs, level, if (route == 7 && allPages) -1 else (first.toIntOrNull() ?: 0),
                         last.toIntOrNull() ?: 0, password)
                 }
                 result = pending

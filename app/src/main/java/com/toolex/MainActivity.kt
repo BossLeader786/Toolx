@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -144,7 +145,7 @@ private fun App(vm: Workspace) {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     roots.forEachIndexed { i, title ->
                         NavigationBarItem(tab == i, { vm.tab = i },
-                            { Icon(icons[i], null) }, label = { Text(title) })
+                            { Icon(icons[i], null) }, modifier = Modifier.testTag("nav-$i"), label = { Text(title) })
                     }
                 }
             }

@@ -8,8 +8,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -18,17 +16,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.*
 import androidx.core.content.FileProvider
 import kotlin.math.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 fun bytes(n: Long) = java.text.NumberFormat.getIntegerInstance().format(n) + " B"
 
 @Composable
-fun Thumb(vm: Workspace, p: Photo, side: Int, modifier: Modifier) {
+fun Thumb(vm: Workspace, p: Photo, side: Int, modifier: Modifier, scale: ContentScale = ContentScale.Fit) {
     val bitmap by
         produceState<Bitmap?>(null, p, side) {
             value =
@@ -42,7 +43,7 @@ fun Thumb(vm: Workspace, p: Photo, side: Int, modifier: Modifier) {
                     }
                 }
         }
-    bitmap?.let { Image(it.asImageBitmap(), p.name, modifier) } ?: Spacer(modifier)
+    bitmap?.let { Image(it.asImageBitmap(), p.name, modifier, contentScale = scale) } ?: Spacer(modifier)
 }
 
 @Composable
@@ -51,62 +52,71 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
             vm.import(it, false)
         }
-    var options by rememberSaveable { mutableStateOf(true) }
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    var arranged by remember { mutableStateOf<Int?>(null) }
     val pages = vm.pages
-    var arrange by rememberSaveable { mutableStateOf(true) }
-    OutlinedButton({ picker.launch(arrayOf("image/*")) }, enabled = !vm.importing) {
-        Icon(Icons.Outlined.AddPhotoAlternate, null)
-        Spacer(Modifier.width(8.dp))
-        Text(if (vm.importing) "Reading images…" else "Add Images")
-    }
-    Entry(
-        "Arrange Pages",
-        if (pages.isEmpty()) "Add images to arrange pages"
-        else "${pages.size} pages · original ${bytes(pages.sumOf { it.bytes })}",
-        Icons.Outlined.Collections,
-    ) {
-        if (pages.isEmpty()) picker.launch(arrayOf("image/*")) else arrange = !arrange
-    }
-    if (pages.isNotEmpty() && arrange) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            itemsIndexed(pages) { i, p ->
-                Column(Modifier.width(154.dp)) {
-                    Thumb(vm, p, 224, Modifier.fillMaxWidth().height(94.dp))
-                    Text(
-                        "${i+1} · ${p.name}",
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    )
-                    Text(bytes(p.bytes), style = MaterialTheme.typography.bodySmall)
-                    Row {
-                        IconButton(onClick = { vm.move(i, i - 1) }, enabled = i > 0) {
-                            Icon(Icons.Outlined.ArrowBack, "Move earlier")
+    val busy = vm.importing || vm.generating
+    (pages.indices.toList() + listOf(-1)).chunked(3).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { i ->
+                val shape = MaterialTheme.shapes.medium
+                if (i == -1) {
+                    Surface(onClick = { picker.launch(arrayOf("image/*")) }, enabled = !busy,
+                        modifier = Modifier.weight(1f).height(88.dp), shape = shape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center) {
+                            Icon(Icons.Outlined.Add, null)
+                            Text("Add Images", style = MaterialTheme.typography.labelSmall)
                         }
-                        IconButton(onClick = { vm.move(i, i + 1) }, enabled = i < pages.lastIndex) {
-                            Icon(Icons.Outlined.ArrowForward, "Move later")
-                        }
-                        IconButton(onClick = { vm.move(i, -1) }) {
-                            Icon(Icons.Outlined.Close, "Remove page")
+                    }
+                } else {
+                    val item = pages[i]
+                    Box(Modifier.weight(1f).height(88.dp).clip(shape)) {
+                        Thumb(vm, item, 240, Modifier.fillMaxSize().clickable { arranged = i }, ContentScale.Crop)
+                        FilledIconButton(onClick = { vm.move(i, -1) }, enabled = !busy,
+                            modifier = Modifier.align(Alignment.TopEnd).size(40.dp),
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = .8f),
+                                contentColor = androidx.compose.ui.graphics.Color.White)) {
+                            Icon(Icons.Outlined.Close, "Remove page ${i + 1}", Modifier.size(16.dp))
                         }
                     }
                 }
             }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
-    Entry(
-        "PDF Settings",
-        "${vm.paper.size} · ${vm.paper.orientation} · ${vm.paper.fit}",
-        Icons.Outlined.Tune,
-    ) {
-        options = !options
+    arranged?.takeIf { it in pages.indices }?.let { i ->
+        AlertDialog(
+            onDismissRequest = { arranged = null },
+            title = { Text("Page ${i + 1} of ${pages.size}") },
+            text = { Thumb(vm, pages[i], 500, Modifier.fillMaxWidth().height(230.dp)) },
+            confirmButton = { TextButton({ arranged = null }) { Text("Done") } },
+            dismissButton = {
+                Row {
+                    IconButton({ vm.move(i, i - 1); arranged = i - 1 }, enabled = i > 0 && !busy) {
+                        Icon(Icons.Outlined.ArrowBack, "Move earlier")
+                    }
+                    IconButton({ vm.move(i, i + 1); arranged = i + 1 }, enabled = i < pages.lastIndex && !busy) {
+                        Icon(Icons.Outlined.ArrowForward, "Move later")
+                    }
+                }
+            },
+        )
     }
-    androidx.compose.animation.AnimatedVisibility(options) {
+    val paper = vm.paper
+    Choice("Page Size", paper.size, sizes) { vm.configure(paper.copy(size = it)) }
+    Text("Orientation", style = MaterialTheme.typography.labelLarge)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("Auto", "Portrait", "Landscape").forEach { mode ->
+            FilterChip(paper.orientation == mode, { vm.configure(paper.copy(orientation = mode)) }, { Text(mode) })
+        }
+    }
+    TextButton({ advanced = !advanced }) { Text(if (advanced) "Hide PDF options" else "More PDF options") }
+    androidx.compose.animation.AnimatedVisibility(advanced) {
         val p = vm.paper
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Choice("Page size", p.size, sizes) { vm.configure(p.copy(size = it)) }
-            Choice("Orientation", p.orientation, listOf("Auto", "Portrait", "Landscape")) {
-                vm.configure(p.copy(orientation = it))
-            }
             Choice("Placement", p.fit, listOf("Fit", "Fill")) { vm.configure(p.copy(fit = it)) }
             Dial("Margin (pt)", p.margin.toFloat(), 0f..72f) {
                 vm.configure(p.copy(margin = it.toInt()))
@@ -128,6 +138,7 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
         action = { if (pages.isEmpty()) picker.launch(arrayOf("image/*")) else vm.generate() },
         hasPages = pages.isNotEmpty(),
     )
+    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (vm.pdfStatus.isNotEmpty()) Text(vm.pdfStatus)
     vm.pdf?.let { product ->
         Text(
@@ -174,7 +185,7 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit) {
         singleLine = true,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button({ save.launch(name.trim().ifEmpty { initial } + "." + p.ext) }) { Text("Save") }
+        Button({ vm.keepForViewer(p); save.launch(name.trim().ifEmpty { initial } + "." + p.ext) }) { Text("Save") }
         OutlinedButton({
             try {
                 val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", p.file)
