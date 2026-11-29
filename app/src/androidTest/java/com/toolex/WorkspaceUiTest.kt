@@ -49,22 +49,37 @@ class WorkspaceUiTest {
         ui.onNodeWithTag("nav-2").performClick()
         ui.onNodeWithText("Save location").performScrollTo().performClick()
         ui.onNodeWithText("Choose folder").performClick()
-        fun button(names: String): UiObject2? =
-            device.wait(
-                Until.findObject(By.text(Pattern.compile(names, Pattern.CASE_INSENSITIVE))),
-                15000,
-            )
-        val select =
-            if (android.os.Build.VERSION.SDK_INT <= 29) {
-                device.wait(Until.findObject(By.res("android:id/button1")), 20000)
-            } else button("Use this folder|Select|Allow access to .*|Choose|Save")
-        requireNotNull(select) {
-                "Folder picker selection button missing in " + device.currentPackageName
+        fun textButton(names: String) =
+            By.clickable(true).text(Pattern.compile(names, Pattern.CASE_INSENSITIVE))
+
+        fun clickPickerButton(selector: BySelector, timeoutMs: Long): Boolean {
+            val end = android.os.SystemClock.elapsedRealtime() + timeoutMs
+            while (android.os.SystemClock.elapsedRealtime() < end) {
+                val button = device.wait(Until.findObject(selector), 500L) ?: continue
+                try {
+                    button.click()
+                    return true
+                } catch (_: StaleObjectException) {
+                    // DocumentsUI can replace accessibility nodes during its navigation animation.
+                }
             }
-            .click()
-        button("Allow|Use this folder|OK")?.click()
+            return false
+        }
+
+        val choose =
+            if (android.os.Build.VERSION.SDK_INT <= 29) By.res("android:id/button1")
+            else textButton("Use this folder|Select|Choose|Save")
+        Assert.assertTrue(
+            "Folder picker selection button missing in " + device.currentPackageName,
+            clickPickerButton(choose, 20000),
+        )
         val storage = SharedStorage(ui.activity)
-        ui.waitUntil(15000) { storage.tree != null }
+        val deadline = android.os.SystemClock.elapsedRealtime() + 15000
+        val allow = textButton("Allow|OK")
+        while (storage.tree == null && android.os.SystemClock.elapsedRealtime() < deadline) {
+            clickPickerButton(allow, 500)
+        }
+        Assert.assertNotNull("Folder picker did not grant persistent access", storage.tree)
         val studio = Studio(ui.activity)
         val sample =
             studio.inspect(

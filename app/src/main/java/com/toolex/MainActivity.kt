@@ -171,7 +171,7 @@ private fun App(vm: Workspace) {
                             vm.tab = route
                         }
                         when (tab) {
-                            0 -> ToolGrid(homeTools, 2, open)
+                            0 -> ToolGrid(homeTools, 2, open, homeStyle = true)
                             1, 3 -> ToolCatalogue(tab == 3, open)
                             2 -> Settings(vm) { explain = true }
                             5 -> PdfScreen(vm) { explain = true }
@@ -234,7 +234,7 @@ private val tools = listOf(
 )
 private val homeTools = listOf(
     tools[4].copy(color = Red), tools[3],
-    Tool("PDF Tools", 3, Icons.Outlined.GridView, Color(0xff9a6400), "PDF"),
+    Tool("PDF Tools", 3, Icons.Outlined.GridView, Gold, "PDF"),
     tools[6], tools[2].copy(color = Color(0xff7851de)), tools[0].copy(color = Red),
 )
 
@@ -273,7 +273,7 @@ private fun ToolCatalogue(pdfOnly: Boolean, open: (Int) -> Unit) {
 }
 
 @Composable
-private fun ToolGrid(items: List<Tool>, columns: Int, open: (Int) -> Unit) {
+private fun ToolGrid(items: List<Tool>, columns: Int, open: (Int) -> Unit, homeStyle: Boolean = false) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items.chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -281,14 +281,31 @@ private fun ToolGrid(items: List<Tool>, columns: Int, open: (Int) -> Unit) {
                     Surface(onClick = { open(tool.route) }, modifier = Modifier.weight(1f).heightIn(min = 112.dp),
                         shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 3.dp) {
-                        Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
-                            Surface(color = tool.color.copy(alpha = .16f), shape = RoundedCornerShape(12.dp)) {
-                                Icon(tool.icon, null, Modifier.padding(9.dp).size(24.dp),
-                                    tint = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.onSurface else tool.color)
+                        Box {
+                            if (homeStyle) Canvas(Modifier.align(Alignment.TopEnd).size(28.dp)) {
+                                drawArc(tool.color, 270f, 90f, true,
+                                    Offset(-size.width, 0f), Size(size.width * 2, size.height * 2))
                             }
-                            Text(tool.title, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.bodyMedium)
+                            Column(
+                                Modifier.fillMaxWidth().padding(if (homeStyle) 14.dp else 10.dp),
+                                horizontalAlignment = if (homeStyle) Alignment.Start else Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                            ) {
+                                Surface(
+                                    color = if (homeStyle) tool.color else tool.color.copy(alpha = .16f),
+                                    shape = RoundedCornerShape(12.dp),
+                                ) {
+                                    val tint = when {
+                                        homeStyle && tool.color == Gold -> Ink
+                                        homeStyle -> Color.White
+                                        isSystemInDarkTheme() -> MaterialTheme.colorScheme.onSurface
+                                        else -> tool.color
+                                    }
+                                    Icon(tool.icon, null, Modifier.padding(9.dp).size(24.dp), tint = tint)
+                                }
+                                Text(tool.title, textAlign = if (homeStyle) TextAlign.Start else TextAlign.Center,
+                                    fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                 }
