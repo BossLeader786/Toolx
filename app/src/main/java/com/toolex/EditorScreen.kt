@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -29,11 +30,7 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.import(listOf(uri), true)
     }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(Unit) {
-        if (vm.photo == null) vm.import(listOf(android.net.Uri.parse(
-            "android.resource://${context.packageName}/${R.drawable.studio_photo}")), true)
-    }
+    var colors by rememberSaveable { mutableStateOf(false) }
     var tool by rememberSaveable { mutableStateOf("Crop") }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var ratio by rememberSaveable { mutableStateOf("Free") }
@@ -41,24 +38,35 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
     var save by rememberSaveable { mutableStateOf(false) }
     val p = vm.photo
     val e = vm.edit
-    MaterialTheme(colorScheme = darkColorScheme(primary = Gold, onPrimary = Color.Black,
-        background = Color.Black, surface = Color(0xff161719), onSurface = Color.White)) {
-        Surface(Modifier.fillMaxSize(), color = Color.Black) {
+    Box {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ vm.tab = vm.toolParent }) { Icon(Icons.Outlined.ArrowBack, "Back") }
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Tool", fontSize = 20.sp, fontWeight = FontWeight.Black)
-                        Text("x", color = Red, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    IconButton({ if (p != null) { vm.clearEditor(); expanded = false; tool = "Crop" } else vm.tab = vm.toolParent }) { Icon(Icons.Outlined.ArrowBack, "Back") }
+                    if (p == null) Text("Image Editor", Modifier.weight(1f), fontSize = 24.sp, fontWeight = FontWeight.Black)
+                    else {
+                        Spacer(Modifier.weight(1f))
+                        IconButton({ vm.history(true) }, enabled = vm.canUndo) { Icon(Icons.Outlined.Undo, "Undo") }
+                        IconButton({ vm.history(false) }, enabled = vm.canRedo) { Icon(Icons.Outlined.Redo, "Redo") }
+                        Button({ save = true }, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xff141413)), contentPadding = PaddingValues(horizontal = 14.dp)) { Text("Save") }
                     }
-                    IconButton({ vm.history(true) }, enabled = vm.canUndo) { Icon(Icons.Outlined.Undo, "Undo") }
-                    IconButton({ vm.history(false) }, enabled = vm.canRedo) { Icon(Icons.Outlined.Redo, "Redo") }
-                    Button({ save = true }, enabled = p != null, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("Save") }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    if (p == null) TextButton({ picker.launch(arrayOf("image/*")) }) { Text("Select a photo") }
-                    else if (tool == "Crop") CropView(vm, p, e, Modifier.fillMaxSize(), ratio)
+                    if (p == null) Surface(Modifier.fillMaxSize().padding(12.dp), shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Outlined.AddPhotoAlternate, null, Modifier.size(64.dp))
+                            Spacer(Modifier.height(16.dp))
+                            Text("Add Image", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            Text("Tap to select a photo", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.height(24.dp))
+                            Button({ picker.launch(arrayOf("image/*")) }, enabled = !vm.importing, modifier = Modifier.fillMaxWidth()) { Text("Select Image") }
+                            OutlinedButton({ colors = true }, enabled = !vm.importing, modifier = Modifier.fillMaxWidth()) { Text("Create Color Background") }
+                            if (vm.importing) CircularProgressIndicator(Modifier.size(24.dp))
+                        }
+                    }
+                    else if (tool == "Crop" && expanded) CropView(vm, p, e, Modifier.fillMaxSize(), ratio)
                     else key(p) {
                         val source by produceState<Bitmap?>(null, p) {
                             value = withContext(Dispatchers.IO) { runCatching { vm.studio.decode(p, 1200) }.getOrNull() }
@@ -78,7 +86,7 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
                     }
                 }
                 if (expanded && p != null) {
-                    Surface(color = Color(0xff161719)) {
+                    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
                             when (tool) {
                                 "Crop" -> Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -91,7 +99,7 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
                                                 val h = min(1f, 1 / a)
                                                 vm.change(e.copy(crop = Crop((1-w)/2, (1-h)/2, (1+w)/2, (1+h)/2), width = 0, height = 0))
                                             }
-                                        }) { Text(name, color = if (ratio == name) Gold else Color.White) }
+                                        }) { Text(name, color = if (ratio == name) Gold else MaterialTheme.colorScheme.onSurface) }
                                     }
                                 }
                                 "Adjust" -> {
@@ -114,19 +122,20 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
                                     TextButton({ vm.change(e.copy(rotation = (e.rotation + 90) % 360, width = 0, height = 0)) }) { Text("Rotate 90°") }
                                     TextButton({ vm.change(e.copy(flip = !e.flip)) }) { Text("Flip horizontal") }
                                 }
-                                "More" -> Row {
-                                    TextButton({ picker.launch(arrayOf("image/*")) }) { Text("Select a photo") }
-                                    TextButton({ vm.reset(); ratio = "Free" }) { Text("Reset") }
+                                "Background" -> Row {
+                                    TextButton({ colors = true }) { Text("Choose color") }
+                                    TextButton({ vm.change(e.copy(background = null)) }) { Text("Clear") }
                                 }
                             }
                         }
                     }
                 }
+                if (p != null) {
                 val tools = listOf("Crop" to Icons.Outlined.Crop, "Adjust" to Icons.Outlined.Tune,
                     "Filters" to Icons.Outlined.FilterVintage, "Rotate" to Icons.Outlined.RotateRight,
-                    "Text" to Icons.Outlined.TextFields, "More" to Icons.Outlined.GridView)
+                    "Text" to Icons.Outlined.TextFields, "Background" to Icons.Outlined.Palette)
                 Surface(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                    shape = RoundedCornerShape(22.dp), color = Color(0xff161719)) {
+                    shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
                     Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                         tools.forEach { (name, icon) ->
                             val selected = tool == name
@@ -142,8 +151,27 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
                         }
                     }
                 }
+                }
             }
         }
+        if (colors) AlertDialog(onDismissRequest = { colors = false }, title = { Text("Choose background") },
+            text = {
+                Column {
+                    listOf(listOf(Color.White, Color.Black, Red, Blue), listOf(Gold, Color(0xff158735), Color(0xff7851de), Color(0xfffaf8fc))).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            row.forEach { color ->
+                                Surface(onClick = {
+                                    val argb = color.toArgb()
+                                    if (p == null) vm.colorCanvas(argb) else vm.change(e.copy(background = argb))
+                                    colors = false
+                                }, modifier = Modifier.size(48.dp).padding(4.dp), shape = RoundedCornerShape(12.dp), color = color,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {}
+                            }
+                        }
+                    }
+                    if (p != null) Text("Background is visible through transparent image areas.", style = MaterialTheme.typography.bodySmall)
+                }
+            }, confirmButton = { TextButton({ colors = false }) { Text("Cancel") } })
         if (save && p != null) AlertDialog(onDismissRequest = { save = false }, title = { Text("Export image") },
             text = {
                 Column {
