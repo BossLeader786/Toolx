@@ -109,11 +109,7 @@ private fun OpeningArtwork(onFinished: () -> Unit) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         RibbonArt(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.43f))
         Column(Modifier.align(Alignment.Center).offset(y = (-38).dp).scale(.88f + .12f * progress.value), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(128.dp, 118.dp)) {
-                Box(Modifier.align(Alignment.CenterStart).offset(x = 15.dp, y = (-16).dp).rotate(42f).size(48.dp, 88.dp).clip(RoundedCornerShape(50)).background(Brush.verticalGradient(listOf(Color(0xffff3548), Color(0xffa90022)))))
-                Box(Modifier.align(Alignment.BottomCenter).offset(x = 6.dp).rotate(22f).size(42.dp, 80.dp).clip(RoundedCornerShape(50)).background(Brush.verticalGradient(listOf(Color(0xffffdc8b), Color(0xffc17b19)))))
-                Box(Modifier.align(Alignment.BottomEnd).offset(x = (-12).dp).rotate(38f).size(48.dp, 88.dp).clip(RoundedCornerShape(50)).background(Brush.verticalGradient(listOf(Color(0xff2862aa), Color(0xff002451)))))
-            }
+            Image(painterResource(R.drawable.ic_launcher_foreground), "Toolx logo", Modifier.size(170.dp))
             Text(buildAnnotatedString { append("Tool"); withStyle(SpanStyle(color = Red)) { append("x") } }, fontWeight = FontWeight.Black, fontSize = 72.sp, letterSpacing = (-4).sp)
             Text("ALL TOOLS IN ONE", letterSpacing = 3.5.sp, fontSize = 12.sp)
         }
