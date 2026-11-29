@@ -9,6 +9,8 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PictureAsPdf
@@ -258,9 +260,17 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
             }
         }
     }
-    OutlinedButton({ picker.launch(arrayOf("application/pdf")) }, enabled = !busy) {
-        Text(if (route == 8) "Select PDFs" else "Select PDF")
+    val action = when (route) {
+        4 -> "Compress"
+        7 -> if (allPages) "Export Images" else "Export Page"
+        8 -> "Merge PDFs"
+        11 -> "Extract Pages"
+        else -> "Protect PDF"
     }
+    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Documents", style = MaterialTheme.typography.titleMedium); Text("${inputs.size} selected") }
+    FileSelectionArea(if (route == 8) "Select PDFs" else "Select PDF", if (route == 8) "Choose at least two PDFs" else "Tap to choose a PDF", Icons.Outlined.PictureAsPdf, !busy) { picker.launch(arrayOf("application/pdf")) }
     inputs.forEachIndexed { index, input ->
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow,
             shadowElevation = 2.dp) {
@@ -282,6 +292,7 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
             }
         }
     }
+    if (route != 8) ConfigurationCard {
     if (route == 4) {
         Text("Compression Level", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -310,16 +321,26 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
     }
     if (route == 12) OutlinedTextField(password, { password = it; result = null }, enabled = !busy,
         label = { Text("Open password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-    val action = when (route) {
-        4 -> "Compress"
-        7 -> if (allPages) "Export Images" else "Export Page"
-        8 -> "Merge PDFs"
-        11 -> "Extract Pages"
-        else -> "Protect PDF"
     }
     if (route == 4 && result == null && !busy && inputs.isNotEmpty()) {
         Text("Output size is measured after compression.", style = MaterialTheme.typography.bodySmall)
     }
+    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+    result?.let { product ->
+        val length = product.file.length()
+        Text("Output size · ${bytes(length)}")
+        if (route == 4) {
+            val reduction = 100.0 * (inputs.first().file.length() - length) / inputs.first().file.length()
+            Text(if (reduction == 0.0) "No size reduction for this document."
+                else "%.1f%% smaller".format(reduction))
+            TextButton({ preview = true }) { Text("Preview") }
+            if (preview) PdfPreview(product, inputs.first().pages) { preview = false }
+        }
+        Export(vm, product, "Toolx-${action.substringBefore(' ').lowercase()}", connect)
+    }
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
     PrimaryAction(action, !busy && inputs.size >= (if (route == 8) 2 else 1)) {
         scope.launch {
             busy = true
@@ -345,18 +366,6 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
             }
         }
     }
-    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-    result?.let { product ->
-        val length = product.file.length()
-        Text("Output size · ${bytes(length)}")
-        if (route == 4) {
-            val reduction = 100.0 * (inputs.first().file.length() - length) / inputs.first().file.length()
-            Text(if (reduction == 0.0) "No size reduction for this document."
-                else "%.1f%% smaller".format(reduction))
-            TextButton({ preview = true }) { Text("Preview") }
-            if (preview) PdfPreview(product, inputs.first().pages) { preview = false }
-        }
-        Export(vm, product, "Toolx-${action.substringBefore(' ').lowercase()}", connect)
+    }
     }
 }
