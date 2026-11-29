@@ -26,6 +26,11 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -36,7 +41,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 val Red = Color(0xffed342a)
 val Blue = Color(0xff0757df)
 val Gold = Color(0xffffbc08)
-private val Cream = Color(0xfffaf8fc)
+private val Cream = Color(0xfffff5f0)
 private val Ink = Color(0xff141413)
 val sizes = listOf("A4", "A5", "Letter", "Original")
 
@@ -76,8 +81,10 @@ class MainActivity : ComponentActivity() {
                             surface = Cream,
                             onSurface = Ink,
                             onBackground = Ink,
-                            primary = Blue,
+                            primary = Red,
                             secondary = Blue,
+                            surfaceContainerLow = Color(0xfffffaf7),
+                            surfaceContainer = Color(0xfff8eae5),
                             outline = Color(0xff77746d),
                         )
             ) {
@@ -142,10 +149,10 @@ private fun App(vm: Workspace) {
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (tab in roots.indices) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(32.dp)), tonalElevation = 3.dp) {
                     roots.forEachIndexed { i, title ->
                         NavigationBarItem(tab == i, { vm.tab = i },
-                            { Icon(icons[i], null) }, modifier = Modifier.testTag("nav-$i"), label = { Text(title) })
+                            { Icon(icons[i], null) }, modifier = Modifier.testTag("nav-$i"), label = { Text(title) }, colors = NavigationBarItemDefaults.colors(indicatorColor = Red, selectedIconColor = Color.White, selectedTextColor = MaterialTheme.colorScheme.onSurface))
                     }
                 }
             }
@@ -176,7 +183,7 @@ private fun App(vm: Workspace) {
                             vm.tab = route
                         }
                         when (tab) {
-                            0 -> ToolGrid(homeTools, 2, open, homeStyle = true)
+                            0 -> { PremiumHero(); Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Explore Tools", fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); TextButton({ open(1) }) { Text("View All →") } }; ToolGrid(homeTools, 3, open, homeStyle = true) }
                             1, 3 -> ToolCatalogue(tab == 3, open)
                             2 -> Settings(vm) { explain = true }
                             5 -> PdfScreen(vm) { explain = true }
@@ -244,20 +251,28 @@ private val homeTools = listOf(
 
 @Composable
 private fun ToolHeader(title: String, back: (() -> Unit)?) {
-    Box(Modifier.fillMaxWidth().clipToBounds()) {
-        Canvas(Modifier.align(Alignment.TopEnd).size(104.dp, 72.dp)) {
-            val r = size.width / 2
-            drawArc(Gold, 90f, 90f, true, Offset(0f, -r), Size(2*r, 2*r))
-            drawArc(Ink, 180f, 90f, true, Offset(r, 0f), Size(2*r, 2*r))
-            drawArc(Red, 270f, 90f, true, Offset(0f, r), Size(2*r, 2*r))
-        }
-        Column(Modifier.padding(start = 20.dp, top = if (back == null) 24.dp else 0.dp,
-            end = 65.dp, bottom = 18.dp)) {
-            if (back != null) IconButton(back, Modifier.offset(x = (-12).dp)) {
-                Icon(Icons.Outlined.ArrowBack, "Back")
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (back != null) IconButton(back) { Icon(Icons.Outlined.ArrowBack, "Back") }
+        Text(buildAnnotatedString { if (title == "Toolx") { append("Tool"); withStyle(SpanStyle(color = Red)) { append("x") } } else append(title) },
+            fontSize = if (title == "Toolx") 36.sp else 28.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.7).sp)
+    }
+}
+
+@Composable
+private fun PremiumHero() {
+    val base = MaterialTheme.colorScheme.surfaceContainerLow
+    Surface(shape = RoundedCornerShape(28.dp), shadowElevation = 3.dp) {
+        Box(Modifier.fillMaxWidth().height(174.dp).background(Brush.linearGradient(listOf(base, Red.copy(alpha = .18f), Gold.copy(alpha = .15f))))) {
+            Canvas(Modifier.align(Alignment.BottomEnd).size(128.dp, 140.dp)) {
+                drawCircle(Red.copy(alpha = .9f), size.width * .62f, Offset(size.width, size.height * .38f))
+                drawCircle(Blue, size.width * .62f, Offset(size.width, size.height * 1.05f))
+                drawCircle(Gold, size.width * .26f, Offset(size.width * .36f, size.height))
             }
-            Text(title, fontSize = if (title == "Toolx") 36.sp else 28.sp,
-                lineHeight = 34.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.7).sp)
+            Column(Modifier.padding(20.dp).widthIn(max = 210.dp)) {
+                Text("All Essential\nTools in\nOne Place", fontSize = 27.sp, lineHeight = 29.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.height(8.dp))
+                Text("Edit · Convert · Compress", style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }
@@ -283,31 +298,27 @@ private fun ToolGrid(items: List<Tool>, columns: Int, open: (Int) -> Unit, homeS
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { tool ->
                     Surface(onClick = { open(tool.route) }, modifier = Modifier.weight(1f).heightIn(min = 112.dp),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 3.dp) {
+                        shape = RoundedCornerShape(24.dp),
+                        color = if (homeStyle) androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceContainerLow, tool.color, .09f) else MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 2.dp) {
                         Box {
-                            if (homeStyle) Canvas(Modifier.align(Alignment.TopEnd).size(28.dp)) {
-                                drawArc(tool.color, 270f, 90f, true,
-                                    Offset(-size.width, 0f), Size(size.width * 2, size.height * 2))
-                            }
                             Column(
                                 Modifier.fillMaxWidth().padding(if (homeStyle) 14.dp else 10.dp),
-                                horizontalAlignment = if (homeStyle) Alignment.Start else Alignment.CenterHorizontally,
+                                horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                             ) {
                                 Surface(
-                                    color = if (homeStyle) tool.color else tool.color.copy(alpha = .16f),
+                                    color = Color.Transparent,
                                     shape = RoundedCornerShape(12.dp),
                                 ) {
                                     val tint = when {
-                                        homeStyle && tool.color == Gold -> Ink
-                                        homeStyle -> Color.White
+                                        homeStyle && tool.color == Gold -> Color(0xff946000)
+                                        homeStyle -> tool.color
                                         isSystemInDarkTheme() -> MaterialTheme.colorScheme.onSurface
                                         else -> tool.color
                                     }
                                     Icon(tool.icon, null, Modifier.padding(9.dp).size(24.dp), tint = tint)
                                 }
-                                Text(tool.title, textAlign = if (homeStyle) TextAlign.Start else TextAlign.Center,
+                                Text(tool.title, textAlign = TextAlign.Center,
                                     fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
                             }
                         }
@@ -430,7 +441,7 @@ fun Settings(vm: Workspace, connect: () -> Unit) {
 @Composable
 fun PrimaryAction(label: String, enabled: Boolean = true, action: () -> Unit) {
     Button(onClick = action, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White)) {
+        colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Color.White)) {
         Text(label, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.width(10.dp))
         Icon(Icons.Outlined.ArrowForward, null)
