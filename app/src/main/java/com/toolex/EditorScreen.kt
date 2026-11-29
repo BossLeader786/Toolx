@@ -15,6 +15,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -157,14 +159,14 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
         if (colors) AlertDialog(onDismissRequest = { colors = false }, title = { Text("Choose background") },
             text = {
                 Column {
-                    listOf(listOf(Color.White, Color.Black, Red, Blue), listOf(Gold, Color(0xff158735), Color(0xff7851de), Color(0xfffaf8fc))).forEach { row ->
+                    listOf(listOf(Color.White, Color.Black, Red, Blue), listOf(Gold, Color(0xff158735), Color(0xff7851de), Color(0xfffaf8fc))).forEachIndexed { rowIndex, row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            row.forEach { color ->
+                            row.forEachIndexed { colorIndex, color ->
                                 Surface(onClick = {
                                     val argb = color.toArgb()
                                     if (p == null) vm.colorCanvas(argb) else vm.change(e.copy(background = argb))
                                     colors = false
-                                }, modifier = Modifier.size(48.dp).padding(4.dp), shape = RoundedCornerShape(12.dp), color = color,
+                                }, modifier = Modifier.size(48.dp).padding(4.dp).semantics { contentDescription = "Background color ${rowIndex * 4 + colorIndex}" }, shape = RoundedCornerShape(12.dp), color = color,
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {}
                             }
                         }
