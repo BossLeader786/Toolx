@@ -103,8 +103,8 @@ private fun App(vm: Workspace) {
             vm.notice = ""
         }
     }
-    val titles = listOf("Image to PDF", "Photo Editing", "Settings")
-    val icons = listOf(Icons.Outlined.PictureAsPdf, Icons.Outlined.Tune, Icons.Outlined.Settings)
+    val titles = listOf("Home", "Image to PDF", "Image Editor", "Settings")
+    val icons = listOf(Icons.Outlined.Home, Icons.Outlined.PictureAsPdf, Icons.Outlined.Tune, Icons.Outlined.Settings)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -119,7 +119,7 @@ private fun App(vm: Workspace) {
                         TextButton(onClick = { vm.tab = i }, modifier = Modifier.weight(1f)) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(icons[i], title, tint = color)
-                                Text(if (i == 1) "Edit" else title, color = color, fontSize = 12.sp)
+                                Text(if (i == 2) "Edit" else title, color = color, fontSize = 12.sp)
                             }
                         }
                     }
@@ -136,23 +136,27 @@ private fun App(vm: Workspace) {
                         .verticalScroll(scroll)
                         .padding(bottom = 24.dp)
                 ) {
-                    Hero(
-                        titles[tab],
-                        listOf(
-                            "Turn images into a single PDF file",
-                            "Crop, adjust & make it better",
-                            "Your preferences, your workflow",
-                        )[tab],
-                        tab,
-                    )
-                    Column(
-                        Modifier.padding(horizontal = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        when (tab) {
-                            0 -> PdfScreen(vm) { explain = true }
-                            1 -> EditorScreen(vm) { explain = true }
-                            else -> Settings(vm) { explain = true }
+                    if (tab == 0) {
+                        ToolxHome(
+                            openPdf = { vm.tab = 1 },
+                            openEditor = { vm.tab = 2 },
+                            openSettings = { vm.tab = 3 },
+                        )
+                    } else {
+                        Hero(
+                            titles[tab],
+                            listOf("Turn images into a single PDF file", "Crop, adjust & make it better", "Your preferences, your workflow")[tab - 1],
+                            tab - 1,
+                        )
+                        Column(
+                            Modifier.padding(horizontal = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            when (tab) {
+                                1 -> PdfScreen(vm) { explain = true }
+                                2 -> EditorScreen(vm) { explain = true }
+                                else -> Settings(vm) { explain = true }
+                            }
                         }
                     }
                 }
@@ -191,6 +195,45 @@ private fun App(vm: Workspace) {
             },
             dismissButton = { TextButton(onClick = { explain = false }) { Text("Later") } },
         )
+}
+
+@Composable
+private fun ToolxHome(openPdf: () -> Unit, openEditor: () -> Unit, openSettings: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Toolx", fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp, modifier = Modifier.weight(1f))
+            Canvas(Modifier.size(48.dp)) {
+                drawCircle(Gold, size.minDimension * .34f, Offset(size.width * .64f, size.height * .42f))
+                drawRect(Blue, Offset(0f, size.height * .56f), androidx.compose.ui.geometry.Size(size.width * .34f, size.height * .34f))
+                drawCircle(Red, size.minDimension * .14f, Offset(size.width * .23f, size.height * .24f))
+            }
+        }
+        Text("Your creative workspace", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("PDF & IMAGE", color = Blue, style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ToolxTile("Images to PDF", "Create a document", Icons.Outlined.PictureAsPdf, Blue, Modifier.weight(1f), openPdf)
+            ToolxTile("Image Editor", "Crop & adjust", Icons.Outlined.Tune, Red, Modifier.weight(1f), openEditor)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ToolxTile("PDF options", "Pages & quality", Icons.Outlined.Description, Gold, Modifier.weight(1f), openPdf)
+            ToolxTile("Image tools", "Edit & export", Icons.Outlined.Image, Blue, Modifier.weight(1f), openEditor)
+        }
+        Text("PREFERENCES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+        Entry("Settings", "Export folder and defaults", Icons.Outlined.Settings, openSettings)
+    }
+}
+
+@Composable
+private fun ToolxTile(title: String, detail: String, icon: ImageVector, accent: Color, modifier: Modifier, action: () -> Unit) {
+    Surface(onClick = action, modifier = modifier.height(160.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp), color = Color.White, tonalElevation = 2.dp, shadowElevation = 2.dp) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Icon(icon, null, tint = accent, modifier = Modifier.size(32.dp))
+            Column {
+                Text(title, fontWeight = FontWeight.Bold, color = Ink)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = Color.DarkGray)
+            }
+        }
+    }
 }
 
 @Composable
