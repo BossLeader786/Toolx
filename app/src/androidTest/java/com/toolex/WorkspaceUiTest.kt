@@ -16,7 +16,7 @@ class WorkspaceUiTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun navigateEditAndChangeTheme() {
+    fun navigateEditAndFixedLightSettings() {
         ui.onNodeWithText("Image Editor", substring = false).performClick()
         ui.onNodeWithText("Select Image").assertIsDisplayed()
         ui.onNodeWithText("Save", substring = false).assertDoesNotExist()
@@ -34,19 +34,9 @@ class WorkspaceUiTest {
         ui.onNodeWithText("Select Image").assertIsDisplayed()
         ui.onNodeWithContentDescription("Back").performClick()
         ui.onNodeWithTag("nav-2").performClick()
-        ui.onNodeWithText("Appearance").performScrollTo().performClick()
-        ui.onAllNodesWithText("System").onLast().performClick()
-        ui.onNodeWithText("Dark").performClick()
-        Assert.assertEquals(
-            "Dark",
-            ui.activity.getSharedPreferences("defaults", 0).getString("theme", ""),
-        )
-        ui.onAllNodesWithText("Dark").onLast().performClick()
-        ui.onNodeWithText("Light").performClick()
-        Assert.assertEquals(
-            "Light",
-            ui.activity.getSharedPreferences("defaults", 0).getString("theme", ""),
-        )
+        ui.onNodeWithText("Appearance").assertDoesNotExist()
+        ui.onNodeWithText("PDF Options").assertDoesNotExist()
+        ui.onNodeWithText("Image Options").assertDoesNotExist()
     }
 
     @Test
@@ -55,7 +45,7 @@ class WorkspaceUiTest {
             InstrumentationRegistry.getArguments().getString("toolexStorageE2e") == "true"
         )
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        device.executeShellCommand("mkdir -p /sdcard/Toolex")
+        device.executeShellCommand("mkdir -p /sdcard/Toolx")
         ui.onNodeWithTag("nav-2").performClick()
         ui.onNodeWithText("Save location").performScrollTo().performClick()
         ui.onNodeWithText("Choose folder").performClick()
@@ -97,11 +87,11 @@ class WorkspaceUiTest {
             )
         val encoded = studio.encode(sample, Edit(format = "PNG", width = 80, height = 60))
         val resolver = ui.activity.contentResolver
-        val first = storage.save(encoded.file, "Toolex-CI-export", "png", "image/png")
-        val second = storage.save(encoded.file, "Toolex-CI-export", "png", "image/png")
+        val first = storage.save(encoded.file, "Toolx-CI-export", "png", "image/png")
+        val second = storage.save(encoded.file, "Toolx-CI-export", "png", "image/png")
         Assert.assertNotEquals(first, second)
         for (uri in listOf(first, second)) {
-            Assert.assertTrue(DocumentsContract.getDocumentId(uri).startsWith("primary:Toolex/"))
+            Assert.assertTrue(DocumentsContract.getDocumentId(uri).startsWith("primary:Toolx/"))
             Assert.assertArrayEquals(
                 encoded.file.readBytes(),
                 resolver.openInputStream(uri)!!.use { it.readBytes() },
