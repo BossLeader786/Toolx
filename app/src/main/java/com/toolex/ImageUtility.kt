@@ -19,7 +19,7 @@ fun ImageUtility(vm: Workspace, resize: Boolean, connect: () -> Unit) {
     var photo by remember { mutableStateOf<Photo?>(null) }
     var output by remember { mutableStateOf<Product?>(null) }
     var format by remember { mutableStateOf(vm.defaults.format) }
-    var quality by remember { mutableIntStateOf(vm.defaults.jpg) }
+    var quality by remember { mutableIntStateOf(100) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var percent by remember { mutableStateOf(false) }
@@ -33,6 +33,7 @@ fun ImageUtility(vm: Workspace, resize: Boolean, connect: () -> Unit) {
             try {
                 val selected = withContext(Dispatchers.IO) { vm.studio.inspect(uri) }
                 photo = selected
+                format = selected.format
                 width = if (percent) "100" else selected.width.toString()
                 height = if (percent) "100" else selected.height.toString()
                 output = null
