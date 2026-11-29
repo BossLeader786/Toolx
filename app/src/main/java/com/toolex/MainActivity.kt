@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
                 }
             SideEffect {
                 val style =
-                    if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    if (dark || vm.tab == 6) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                     else
                         SystemBarStyle.light(
                             android.graphics.Color.TRANSPARENT,
@@ -151,7 +151,11 @@ private fun App(vm: Workspace) {
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+        if (tab == 6) {
+            Box(Modifier.fillMaxSize().background(Color.Black).padding(padding)) {
+                EditorScreen(vm) { explain = true }
+            }
+        } else Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             key(tab) {
                 val title = when (tab) {
                     0 -> "Toolx"
@@ -175,7 +179,6 @@ private fun App(vm: Workspace) {
                             1, 3 -> ToolCatalogue(tab == 3, open)
                             2 -> Settings(vm) { explain = true }
                             5 -> PdfScreen(vm) { explain = true }
-                            6 -> EditorScreen(vm) { explain = true }
                             9, 10 -> ImageUtility(vm, resize = tab == 9) { explain = true }
                             else -> PdfUtility(tab, vm) { explain = true }
                         }
