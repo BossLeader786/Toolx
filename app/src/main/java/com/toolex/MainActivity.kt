@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
                 }
             SideEffect {
                 val style =
-                    if (dark || vm.tab == 6) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                     else
                         SystemBarStyle.light(
                             android.graphics.Color.TRANSPARENT,
@@ -136,7 +136,7 @@ private fun App(vm: Workspace) {
     val roots = listOf("Home", "Tools", "Settings")
     val icons = listOf(Icons.Outlined.Home, Icons.Outlined.GridView, Icons.Outlined.Settings)
     val tab = vm.tab
-    val back = { vm.tab = if (tab > 3) vm.toolParent else 0 }
+    val back = { if (tab == 6 && vm.photo != null) vm.clearEditor() else vm.tab = if (tab > 3) vm.toolParent else 0 }
     BackHandler(tab != 0, onBack = back)
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -152,7 +152,7 @@ private fun App(vm: Workspace) {
         },
     ) { padding ->
         if (tab == 6) {
-            Box(Modifier.fillMaxSize().background(Color.Black).padding(padding)) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding)) {
                 EditorScreen(vm) { explain = true }
             }
         } else Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
@@ -172,6 +172,7 @@ private fun App(vm: Workspace) {
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         val open: (Int) -> Unit = { route ->
                             if (route > 3) vm.toolParent = tab
+                            if (route == 6) vm.clearEditor()
                             vm.tab = route
                         }
                         when (tab) {
