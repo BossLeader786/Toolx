@@ -7,6 +7,7 @@ import android.os.ParcelFileDescriptor
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -113,13 +114,27 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
     Text("PDF configuration", style = MaterialTheme.typography.titleMedium)
     ConfigurationCard {
     Choice("Page Size", paper.size, sizes) { vm.configure(paper.copy(size = it)) }
+    Text(when (paper.size) {
+        "A4" -> "Standard printing paper · 210 × 297 mm"
+        "A5" -> "Small paper · 148 × 210 mm"
+        "Letter" -> "US standard · 216 × 279 mm"
+        else -> "Same size as your image"
+    }, style = MaterialTheme.typography.bodySmall)
     HorizontalDivider()
     Text("Orientation", style = MaterialTheme.typography.labelLarge)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf("Auto", "Portrait", "Landscape").forEach { mode ->
-            FilterChip(paper.orientation == mode, { vm.configure(paper.copy(orientation = mode)) }, { Text(mode) })
+            FilterChip(paper.orientation == mode, { vm.configure(paper.copy(orientation = mode)) }, { Text(mode) },
+                leadingIcon = { Canvas(Modifier.size(16.dp)) {
+                    val w = if (mode == "Landscape") size.width else size.width * .65f
+                    val h = if (mode == "Portrait") size.height else size.height * .65f
+                    drawRect(Color(0xff77746d), androidx.compose.ui.geometry.Offset((size.width-w)/2,(size.height-h)/2),
+                        androidx.compose.ui.geometry.Size(w,h), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+                    if (mode == "Auto") drawLine(Color(0xff77746d), androidx.compose.ui.geometry.Offset(0f,size.height), androidx.compose.ui.geometry.Offset(size.width,0f), 1.dp.toPx())
+                } })
         }
     }
+    Text(when (paper.orientation) { "Portrait" -> "Vertical pages"; "Landscape" -> "Horizontal pages"; else -> "Follows image direction automatically" }, style = MaterialTheme.typography.bodySmall)
     HorizontalDivider()
     TextButton({ advanced = !advanced }) { Text(if (advanced) "Hide PDF options" else "More PDF options") }
     androidx.compose.animation.AnimatedVisibility(advanced) {
