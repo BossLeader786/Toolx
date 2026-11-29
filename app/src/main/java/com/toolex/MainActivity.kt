@@ -3,6 +3,13 @@ package com.toolex
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -200,8 +207,24 @@ private fun App(vm: Workspace) {
         LaunchedEffect(tab) {
             entrance.animateTo(1f, tween(if (toolTransition) 310 else 180, easing = FastOutSlowInEasing))
         }
-        // Animate only the active workspace: never run two editors or PDF screens together.
-        Box(Modifier.fillMaxSize().graphicsLayer {
+        // Root transitions keep the old root visible; utility workspaces remain single-instance.
+        if (tab <= 2) {
+            AnimatedContent(targetState = tab, transitionSpec = {
+                slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { if (targetState > initialState) it else -it } togetherWith ExitTransition.None
+            }, label = "root reveal") { root ->
+                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                    ToolHeader(roots[root].let { if (root == 0) "Toolx" else it }, null, if (root == 0) ({ vm.tab = 1 }) else null, null)
+                    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val open: (Int) -> Unit = { route -> if (route > 3) vm.toolParent = root; if (route == 6) vm.clearEditor(); vm.tab = route }
+                        when (root) {
+                            0 -> { PremiumHero { open(1) }; Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text("Explore Tools", fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)) }; ToolGrid(homeTools, 3, open, homeStyle = true) }
+                            1 -> ToolCatalogue(false, open)
+                            2 -> Settings(vm) { explain = true }
+                        }
+                    }
+                }
+            }
+        } else Box(Modifier.fillMaxSize().graphicsLayer {
             alpha = entrance.value
             translationX = if (toolTransition) (if (returning) -1f else 1f) * 24.dp.toPx() * (1f - entrance.value) else 0f
         }) {
