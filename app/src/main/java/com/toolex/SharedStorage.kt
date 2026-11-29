@@ -20,11 +20,11 @@ class SharedStorage(private val context: Context) {
     fun connect(uri: Uri) {
         require(
             uri.authority == "com.android.externalstorage.documents" &&
-                (Docs.getTreeDocumentId(uri) == "primary:Toolex" ||
+                (Docs.getTreeDocumentId(uri) == "primary:Toolx" ||
                     (android.os.Build.VERSION.SDK_INT < 30 &&
                         Docs.getTreeDocumentId(uri) == "primary:"))
         ) {
-            "Choose Internal storage → Toolex. Create the Toolex folder in the picker if needed."
+            "Choose Internal storage → Toolx. Create the Toolx folder in the picker if needed."
         }
         resolver.takePersistableUriPermission(
             uri,
@@ -35,11 +35,11 @@ class SharedStorage(private val context: Context) {
 
     @Synchronized
     fun save(file: File, title: String, ext: String, mime: String): Uri {
-        val folder = requireNotNull(tree) { "Connect the Toolex folder in Settings." }
+        val folder = requireNotNull(tree) { "Connect the Toolx folder in Settings." }
         val id = Docs.getTreeDocumentId(folder)
         val parent =
             if (id == "primary:") {
-                val child = Docs.buildDocumentUriUsingTree(folder, "primary:Toolex")
+                val child = Docs.buildDocumentUriUsingTree(folder, "primary:Toolx")
                 val children = Docs.buildChildDocumentsUriUsingTree(folder, id)
                 val exists =
                     requireNotNull(
@@ -57,9 +57,9 @@ class SharedStorage(private val context: Context) {
                         .use { cursor ->
                             var found = false
                             while (cursor.moveToNext()) {
-                                if (cursor.getString(0) == "primary:Toolex") {
+                                if (cursor.getString(0) == "primary:Toolx") {
                                     require(cursor.getString(1) == Docs.Document.MIME_TYPE_DIR) {
-                                        "A file already uses the Toolex folder name."
+                                        "A file already uses the Toolx folder name."
                                     }
                                     found = true
                                     break
@@ -75,19 +75,19 @@ class SharedStorage(private val context: Context) {
                                 resolver,
                                 root,
                                 Docs.Document.MIME_TYPE_DIR,
-                                "Toolex",
+                                "Toolx",
                             )
                         )
                         .also {
-                            require(Docs.getDocumentId(it) == "primary:Toolex") {
-                                "The Toolex folder could not be created."
+                            require(Docs.getDocumentId(it) == "primary:Toolx") {
+                                "The Toolx folder could not be created."
                             }
                         }
                 }
             } else Docs.buildDocumentUriUsingTree(folder, id)
         val stem =
             title.trim().replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_").take(80).ifBlank {
-                "Toolex"
+                "Toolx"
             }
         // ExternalStorageProvider creates a unique file when the name is taken.
         val uri =
