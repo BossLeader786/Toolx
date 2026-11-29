@@ -56,18 +56,25 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    if (p == null) Surface(Modifier.fillMaxSize().padding(12.dp), shape = RoundedCornerShape(28.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Surface(shape = RoundedCornerShape(28.dp), color = Red.copy(alpha = .12f)) { Icon(Icons.Outlined.AddPhotoAlternate, null, Modifier.padding(24.dp).size(64.dp), tint = Red) }
-                            Spacer(Modifier.height(16.dp))
-                            Text("Add Image", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                            Text("Tap to select a photo", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.height(24.dp))
-                            Button({ picker.launch(arrayOf("image/*")) }, enabled = !vm.importing, modifier = Modifier.fillMaxWidth()) { Text("Select Image") }
-                            OutlinedButton({ colors = true }, enabled = !vm.importing, modifier = Modifier.fillMaxWidth()) { Text("Create Color Background") }
-                            if (vm.importing) CircularProgressIndicator(Modifier.size(24.dp))
+                    if (p == null) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Image", style = MaterialTheme.typography.titleMedium)
+                        FileSelectionArea("Select Image", "Choose an image to edit", Icons.Outlined.AddPhotoAlternate, !vm.importing) { picker.launch(arrayOf("image/*")) }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            HorizontalDivider(Modifier.weight(1f)); Text("or"); HorizontalDivider(Modifier.weight(1f))
                         }
+                        Surface(onClick = { colors = true }, enabled = !vm.importing, modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Icon(Icons.Outlined.Palette, null, tint = Red)
+                                Column(Modifier.weight(1f)) {
+                                    Text("Create Color Background", fontWeight = FontWeight.SemiBold)
+                                    Text("Start with a blank canvas", style = MaterialTheme.typography.bodySmall)
+                                }
+                                Icon(Icons.Outlined.ChevronRight, null)
+                            }
+                        }
+                        if (vm.importing) CircularProgressIndicator(Modifier.size(24.dp))
                     }
                     else if (tool == "Crop" && expanded) CropView(vm, p, e, Modifier.fillMaxSize().padding(12.dp), ratio)
                     else key(p) {
