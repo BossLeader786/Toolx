@@ -51,51 +51,13 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
             vm.import(it, false)
         }
-    var options by rememberSaveable { mutableStateOf(false) }
+    var options by rememberSaveable { mutableStateOf(true) }
     val pages = vm.pages
     var arrange by rememberSaveable { mutableStateOf(true) }
-    val ink = MaterialTheme.colorScheme.onSurface
-    Box(
-        Modifier.fillMaxWidth().height(if (pages.isEmpty()) 190.dp else 100.dp).clickable {
-            if (!vm.importing) picker.launch(arrayOf("image/*"))
-        },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val r = min(size.width / 2, size.height * .91f)
-            val path =
-                androidx.compose.ui.graphics.Path().apply {
-                    moveTo(1f, size.height)
-                    lineTo(1f, r)
-                    cubicTo(1f, -r * .32f, size.width - 1, -r * .32f, size.width - 1, r)
-                    lineTo(size.width - 1, size.height)
-                }
-            drawPath(
-                path,
-                ink.copy(alpha = .65f),
-                style =
-                    androidx.compose.ui.graphics.drawscope.Stroke(
-                        1.dp.toPx(),
-                        pathEffect =
-                            androidx.compose.ui.graphics.PathEffect.dashPathEffect(
-                                floatArrayOf(5f, 5f)
-                            ),
-                    ),
-            )
-            drawLine(
-                ink,
-                androidx.compose.ui.geometry.Offset(0f, size.height),
-                androidx.compose.ui.geometry.Offset(size.width, size.height),
-            )
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Outlined.AddPhotoAlternate, null, Modifier.size(42.dp))
-            Text("Add Images", style = MaterialTheme.typography.titleMedium)
-            Text(
-                if (vm.importing) "Reading images…" else "Choose photos from your device",
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
+    OutlinedButton({ picker.launch(arrayOf("image/*")) }, enabled = !vm.importing) {
+        Icon(Icons.Outlined.AddPhotoAlternate, null)
+        Spacer(Modifier.width(8.dp))
+        Text(if (vm.importing) "Reading images…" else "Add Images")
     }
     Entry(
         "Arrange Pages",
@@ -173,39 +135,7 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
             style = MaterialTheme.typography.titleMedium,
         )
         var preview by remember(product) { mutableStateOf(false) }
-        val context = LocalContext.current
-        Row {
-            TextButton({ preview = true }) { Text("Preview") }
-            listOf(false, true).forEach { share ->
-                TextButton(
-                    onClick = {
-                        try {
-                            val uri =
-                                FileProvider.getUriForFile(
-                                    context,
-                                    context.packageName + ".fileprovider",
-                                    product.file,
-                                )
-                            val i =
-                                if (share)
-                                    Intent(Intent.ACTION_SEND)
-                                        .setType(product.mime)
-                                        .putExtra(Intent.EXTRA_STREAM, uri)
-                                else Intent(Intent.ACTION_VIEW).setDataAndType(uri, product.mime)
-                            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            vm.keepForViewer(product)
-                            context.startActivity(
-                                if (share) Intent.createChooser(i, "Share PDF") else i
-                            )
-                        } catch (e: Exception) {
-                            vm.notice = "No compatible app is available."
-                        }
-                    }
-                ) {
-                    Text(if (share) "Share" else "Open")
-                }
-            }
-        }
+        TextButton({ preview = true }) { Text("Preview") }
         Export(vm, product, "Document", connect)
         if (preview) PdfPreview(product, pages.size) { preview = false }
     }
@@ -214,6 +144,27 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
 @Composable
 fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit) {
     var name by rememberSaveable(initial) { mutableStateOf(initial) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val mime = p.mime
+    val save = androidx.activity.compose.rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(mime)
+    ) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { stream ->
+                        p.file.inputStream().use { it.copyTo(stream) }
+                    }
+                }
+                vm.notice = "File saved."
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                vm.notice = "Could not save the file."
+            }
+        }
+    }
     OutlinedTextField(
         name,
         { name = it },
@@ -222,20 +173,27 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit) {
         suffix = { Text(".${p.ext}") },
         singleLine = true,
     )
-    Button(
-        onClick = { if (vm.connected) vm.save(p, name) else connect() },
-        enabled = !vm.saving,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(
-            if (vm.saving) "Saving…"
-            else if (vm.connected) "Save to Toolex" else "Connect export folder"
-        )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button({ save.launch(name.trim().ifEmpty { initial } + "." + p.ext) }) { Text("Save") }
+        OutlinedButton({
+            try {
+                val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", p.file)
+                val intent = Intent(Intent.ACTION_SEND).setType(p.mime)
+                    .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                vm.keepForViewer(p)
+                context.startActivity(Intent.createChooser(intent, "Share file"))
+            } catch (e: Exception) {
+                vm.notice = "No compatible sharing app is available."
+            }
+        }) { Text("Share") }
+    }
+    TextButton({ if (vm.connected) vm.save(p, name) else connect() }, enabled = !vm.saving) {
+        Text(if (vm.connected) "Save to export folder" else "Connect export folder")
     }
 }
 
 @Composable
-private fun PdfPreview(p: Product, count: Int, close: () -> Unit) {
+fun PdfPreview(p: Product, count: Int, close: () -> Unit) {
     var page by remember { mutableIntStateOf(0) }
     val bm by
         produceState<Bitmap?>(null, page, p) {

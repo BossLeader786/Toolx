@@ -7,7 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -19,7 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.*
 import kotlin.math.*
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +48,7 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
     }
     val p = vm.photo ?: return
     val e = vm.edit
-    var tool by rememberSaveable { mutableStateOf("Adjust") }
+    var tool by rememberSaveable { mutableStateOf("Crop") }
     if (tool == "Crop") CropView(vm, p, e)
     else
         key(p) {
@@ -99,12 +97,25 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
                 Image(it.asImageBitmap(), "Edited image", modifier)
             } ?: Thumb(vm, p, 640, modifier)
         }
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        listOf("Crop", "Adjust", "Filters", "Text", "Resize").forEach {
-            FilterChip(tool == it, { tool = it }, { Text(it) })
+    val editTools = listOf(
+        "Crop" to Icons.Outlined.Crop, "Rotate" to Icons.Outlined.RotateRight,
+        "Brightness" to Icons.Outlined.Brightness6, "Contrast" to Icons.Outlined.Tonality,
+        "Saturation" to Icons.Outlined.Opacity, "Filters" to Icons.Outlined.FilterVintage,
+        "Adjust" to Icons.Outlined.Tune, "Text" to Icons.Outlined.TextFields,
+    )
+    editTools.chunked(4).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            row.forEach { (label, icon) ->
+                val selected = tool == label
+                Surface(onClick = { tool = label }, modifier = Modifier.weight(1f),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                    color = if (selected) Gold.copy(alpha = .34f) else MaterialTheme.colorScheme.surface) {
+                    Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(icon, null, Modifier.size(23.dp))
+                        Text(label, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
         }
     }
     when (tool) {
@@ -113,7 +124,10 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
             Dial("Contrast", e.contrast, 0.2f..2f) { vm.change(e.copy(contrast = it)) }
             Dial("Saturation", e.saturation, 0f..2f) { vm.change(e.copy(saturation = it)) }
         }
-        "Crop" ->
+        "Brightness" -> Dial("Brightness", e.brightness, -1f..1f) { vm.change(e.copy(brightness = it)) }
+        "Contrast" -> Dial("Contrast", e.contrast, .2f..2f) { vm.change(e.copy(contrast = it)) }
+        "Saturation" -> Dial("Saturation", e.saturation, 0f..2f) { vm.change(e.copy(saturation = it)) }
+        "Rotate" ->
             Row {
                 OutlinedButton({
                     vm.change(e.copy(rotation = (e.rotation + 90) % 360, width = 0, height = 0))
@@ -134,7 +148,6 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
                 label = { Text("Caption") },
                 singleLine = true,
             )
-        "Resize" -> Resize(vm, p, e)
     }
     Row {
         TextButton({ vm.history(true) }, enabled = vm.canUndo) { Text("Undo") }
@@ -154,76 +167,6 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
         Text("Output   ${it.width} × ${it.height} · ${e.format} · ${bytes(it.file.length())}")
         Export(vm, it, p.name.substringBeforeLast('.', p.name) + "_edited", connect)
     }
-}
-
-@Composable
-private fun Resize(vm: Workspace, p: Photo, e: Edit) {
-    val natural = vm.studio.dimensions(p, e.copy(width = 0, height = 0))
-    var width by
-        remember(e.width, natural) {
-            mutableStateOf((e.width.takeIf { it > 0 } ?: natural.first).toString())
-        }
-    var height by
-        remember(e.height, natural) {
-            mutableStateOf((e.height.takeIf { it > 0 } ?: natural.second).toString())
-        }
-    var message by remember { mutableStateOf("") }
-    val ratio = natural.first.toDouble() / natural.second
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            width,
-            { v ->
-                width = v
-                if (e.locked)
-                    v.toIntOrNull()?.let { height = max(1, (it / ratio).roundToInt()).toString() }
-            },
-            Modifier.weight(1f),
-            label = { Text("Width (px)") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        )
-        OutlinedTextField(
-            height,
-            { v ->
-                height = v
-                if (e.locked)
-                    v.toIntOrNull()?.let { width = max(1, (it * ratio).roundToInt()).toString() }
-            },
-            Modifier.weight(1f),
-            label = { Text("Height (px)") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        )
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(e.locked, { vm.change(e.copy(locked = it)) })
-        Text("Maintain aspect ratio")
-    }
-    LaunchedEffect(width, height) {
-        val w = width.toIntOrNull()
-        val h = height.toIntOrNull()
-        if (w == null || h == null || w < 1 || h < 1) {
-            message = "Enter positive pixel dimensions."
-            return@LaunchedEffect
-        }
-        if (
-            w == (if (e.width == 0) natural.first else e.width) &&
-                h == (if (e.height == 0) natural.second else e.height)
-        ) {
-            message = ""
-            return@LaunchedEffect
-        }
-        kotlinx.coroutines.delay(350)
-        val next = e.copy(width = w, height = h)
-        try {
-            vm.studio.dimensions(p, next)
-            message = ""
-            vm.change(next)
-        } catch (ex: Exception) {
-            message = ex.message.orEmpty()
-        }
-    }
-    if (message.isNotEmpty()) Text(message)
 }
 
 @Composable

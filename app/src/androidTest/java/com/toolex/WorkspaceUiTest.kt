@@ -16,12 +16,13 @@ class WorkspaceUiTest {
 
     @Test
     fun navigateEditAndChangeTheme() {
-        ui.onNodeWithText("Edit", substring = false).performClick()
+        ui.onNodeWithText("Image Editor", substring = false).performClick()
         ui.waitUntil(30000) {
             ui.onAllNodesWithText("Output   ", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        ui.onNodeWithText("Crop", substring = false).performScrollTo().performClick()
+        ui.onNodeWithText("Rotate", substring = false).performScrollTo().performClick()
         ui.onNodeWithText("Rotate 90°").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Back").performScrollTo().performClick()
         ui.onNodeWithText("Settings", substring = false).performClick()
         ui.onNodeWithText("Appearance").performScrollTo().performClick()
         ui.onAllNodesWithText("System").onLast().performClick()

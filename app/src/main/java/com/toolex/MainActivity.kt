@@ -1,6 +1,13 @@
 package com.toolex
 
 import android.os.Bundle
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.style.TextAlign
 import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -8,7 +15,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -26,10 +32,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.viewmodel.compose.viewModel
 
-val Red = Color(0xffcf3024)
-val Blue = Color(0xff195a9c)
-val Gold = Color(0xfff0b125)
-private val Cream = Color(0xfff5f2eb)
+val Red = Color(0xffed342a)
+val Blue = Color(0xff0757df)
+val Gold = Color(0xffffbc08)
+private val Cream = Color(0xfffaf8fc)
 private val Ink = Color(0xff141413)
 val sizes = listOf("A4", "A5", "Letter", "Original")
 
@@ -69,13 +75,36 @@ class MainActivity : ComponentActivity() {
                             surface = Cream,
                             onSurface = Ink,
                             onBackground = Ink,
-                            primary = Red,
+                            primary = Blue,
                             secondary = Blue,
                             outline = Color(0xff77746d),
                         )
             ) {
-                App(vm)
+                Box(Modifier.fillMaxSize()) {
+                    App(vm)
+                    if (savedInstanceState == null) OpeningArtwork()
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun OpeningArtwork() {
+    val opacity = remember { Animatable(1f) }
+    LaunchedEffect(Unit) { opacity.animateTo(0f, tween(420)) }
+    if (opacity.value <= 0f) return
+    Box(Modifier.fillMaxSize().alpha(opacity.value).background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Canvas(Modifier.size(82.dp)) {
+                val r = size.width / 2
+                drawArc(Ink, 180f, 90f, true, Offset.Zero, size)
+                drawRect(Gold, Offset(r, r * .75f), Size(r, r * .4f))
+                drawRect(Blue, Offset(r, r * 1.15f), Size(r, r * .85f))
+                drawArc(Red, 270f, 90f, true, Offset(0f, r), size)
+            }
+            Text("Toolx", fontWeight = FontWeight.Black, fontSize = 40.sp)
         }
     }
 }
@@ -103,60 +132,51 @@ private fun App(vm: Workspace) {
             vm.notice = ""
         }
     }
-    val titles = listOf("Home", "Image to PDF", "Image Editor", "Settings")
-    val icons = listOf(Icons.Outlined.Home, Icons.Outlined.PictureAsPdf, Icons.Outlined.Tune, Icons.Outlined.Settings)
+    val roots = listOf("Home", "Tools", "Settings")
+    val icons = listOf(Icons.Outlined.Home, Icons.Outlined.GridView, Icons.Outlined.Settings)
+    val tab = vm.tab
+    val back = { vm.tab = if (tab > 3) vm.toolParent else 0 }
+    BackHandler(tab != 0, onBack = back)
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            Column(Modifier.background(MaterialTheme.colorScheme.surface).navigationBarsPadding()) {
-                HorizontalDivider()
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    titles.forEachIndexed { i, title ->
-                        val color =
-                            if (vm.tab == i) MaterialTheme.colorScheme.primary
-                            else LocalContentColor.current
-                        TextButton(onClick = { vm.tab = i }, modifier = Modifier.weight(1f)) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(icons[i], title, tint = color)
-                                Text(if (i == 2) "Edit" else title, color = color, fontSize = 12.sp)
-                            }
-                        }
+            if (tab in roots.indices) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                    roots.forEachIndexed { i, title ->
+                        NavigationBarItem(tab == i, { vm.tab = i },
+                            { Icon(icons[i], null) }, label = { Text(title) })
                     }
                 }
             }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-            Crossfade(targetState = vm.tab, label = "Workspace") { tab ->
-                val scroll = rememberScrollState()
+            key(tab) {
+                val title = when (tab) {
+                    0 -> "Toolx"
+                    1, 3 -> "Tools"
+                    2 -> "Settings"
+                    else -> tools.first { it.route == tab }.title
+                }
                 Column(
-                    Modifier.widthIn(max = 660.dp)
-                        .fillMaxWidth()
-                        .verticalScroll(scroll)
-                        .padding(bottom = 24.dp)
+                    Modifier.widthIn(max = 660.dp).fillMaxWidth()
+                        .verticalScroll(rememberScrollState()).padding(bottom = 24.dp)
                 ) {
-                    if (tab == 0) {
-                        ToolxHome(
-                            openPdf = { vm.tab = 1 },
-                            openEditor = { vm.tab = 2 },
-                            openSettings = { vm.tab = 3 },
-                        )
-                    } else {
-                        Hero(
-                            titles[tab],
-                            listOf("Turn images into a single PDF file", "Crop, adjust & make it better", "Your preferences, your workflow")[tab - 1],
-                            tab - 1,
-                        )
-                        Column(
-                            Modifier.padding(horizontal = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            when (tab) {
-                                1 -> PdfScreen(vm) { explain = true }
-                                2 -> EditorScreen(vm) { explain = true }
-                                else -> Settings(vm) { explain = true }
-                            }
+                    ToolHeader(title, if (tab > 2) back else null)
+                    Column(Modifier.padding(horizontal = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val open: (Int) -> Unit = { route ->
+                            if (route > 3) vm.toolParent = tab
+                            vm.tab = route
+                        }
+                        when (tab) {
+                            0 -> ToolGrid(homeTools, 2, open)
+                            1, 3 -> ToolCatalogue(tab == 3, open)
+                            2 -> Settings(vm) { explain = true }
+                            5 -> PdfScreen(vm) { explain = true }
+                            6 -> EditorScreen(vm) { explain = true }
+                            9, 10 -> ImageUtility(vm, resize = tab == 9) { explain = true }
+                            else -> PdfUtility(tab, vm) { explain = true }
                         }
                     }
                 }
@@ -197,112 +217,82 @@ private fun App(vm: Workspace) {
         )
 }
 
+private data class Tool(val title: String, val route: Int, val icon: ImageVector, val color: Color, val category: String)
+
+private val tools = listOf(
+    Tool("Merge PDF", 8, Icons.Outlined.Layers, Color(0xff7851de), "PDF"),
+    Tool("Split PDF", 11, Icons.Outlined.CallSplit, Red, "PDF"),
+    Tool("PDF to Images", 7, Icons.Outlined.Collections, Color(0xff9a6400), "PDF"),
+    Tool("Images to PDF", 5, Icons.Outlined.Image, Blue, "PDF"),
+    Tool("PDF Compressor", 4, Icons.Outlined.FileDownload, Color(0xff158735), "PDF"),
+    Tool("Protect PDF", 12, Icons.Outlined.Lock, Color(0xffbd155f), "PDF"),
+    Tool("Image Editor", 6, Icons.Outlined.Crop, Blue, "Image"),
+    Tool("Image Resize", 9, Icons.Outlined.AspectRatio, Color(0xff7851de), "Image"),
+    Tool("Image Converter", 10, Icons.Outlined.Transform, Color(0xff9a6400), "Image"),
+    Tool("Settings", 2, Icons.Outlined.Settings, Blue, "More"),
+)
+private val homeTools = listOf(
+    tools[4].copy(color = Red), tools[3],
+    Tool("PDF Tools", 3, Icons.Outlined.GridView, Color(0xff9a6400), "PDF"),
+    tools[6], tools[2].copy(color = Color(0xff7851de)), tools[0].copy(color = Red),
+)
+
 @Composable
-private fun ToolxHome(openPdf: () -> Unit, openEditor: () -> Unit, openSettings: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Toolx", fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp, modifier = Modifier.weight(1f))
-            Canvas(Modifier.size(48.dp)) {
-                drawCircle(Gold, size.minDimension * .34f, Offset(size.width * .64f, size.height * .42f))
-                drawRect(Blue, Offset(0f, size.height * .56f), androidx.compose.ui.geometry.Size(size.width * .34f, size.height * .34f))
-                drawCircle(Red, size.minDimension * .14f, Offset(size.width * .23f, size.height * .24f))
+private fun ToolHeader(title: String, back: (() -> Unit)?) {
+    Box(Modifier.fillMaxWidth().clipToBounds()) {
+        Canvas(Modifier.align(Alignment.TopEnd).size(104.dp, 72.dp)) {
+            val r = size.width / 2
+            drawArc(Gold, 90f, 90f, true, Offset(0f, -r), Size(2*r, 2*r))
+            drawArc(Ink, 180f, 90f, true, Offset(r, 0f), Size(2*r, 2*r))
+            drawArc(Red, 270f, 90f, true, Offset(0f, r), Size(2*r, 2*r))
+        }
+        Column(Modifier.padding(start = 20.dp, top = if (back == null) 24.dp else 0.dp,
+            end = 65.dp, bottom = 18.dp)) {
+            if (back != null) IconButton(back, Modifier.offset(x = (-12).dp)) {
+                Icon(Icons.Outlined.ArrowBack, "Back")
             }
+            Text(title, fontSize = if (title == "Toolx") 36.sp else 28.sp,
+                lineHeight = 34.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.7).sp)
         }
-        Text("Your creative workspace", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text("PDF & IMAGE", color = Blue, style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ToolxTile("Images to PDF", "Create a document", Icons.Outlined.PictureAsPdf, Blue, Modifier.weight(1f), openPdf)
-            ToolxTile("Image Editor", "Crop & adjust", Icons.Outlined.Tune, Red, Modifier.weight(1f), openEditor)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ToolxTile("PDF options", "Pages & quality", Icons.Outlined.Description, Gold, Modifier.weight(1f), openPdf)
-            ToolxTile("Image tools", "Edit & export", Icons.Outlined.Image, Blue, Modifier.weight(1f), openEditor)
-        }
-        Text("PREFERENCES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
-        Entry("Settings", "Export folder and defaults", Icons.Outlined.Settings, openSettings)
     }
 }
 
 @Composable
-private fun ToolxTile(title: String, detail: String, icon: ImageVector, accent: Color, modifier: Modifier, action: () -> Unit) {
-    Surface(onClick = action, modifier = modifier.height(160.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp), color = Color.White, tonalElevation = 2.dp, shadowElevation = 2.dp) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Icon(icon, null, tint = accent, modifier = Modifier.size(32.dp))
-            Column {
-                Text(title, fontWeight = FontWeight.Bold, color = Ink)
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = Color.DarkGray)
-            }
+private fun ToolCatalogue(pdfOnly: Boolean, open: (Int) -> Unit) {
+    var category by rememberSaveable { mutableStateOf(if (pdfOnly) "PDF" else "All") }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("All", "PDF", "Image", "More").forEach { name ->
+            FilterChip(category == name, { category = name }, { Text(name) })
         }
+    }
+    BoxWithConstraints {
+        ToolGrid(tools.filter { category == "All" || it.category == category },
+            if (maxWidth >= 350.dp) 3 else 2, open)
     }
 }
 
 @Composable
-private fun Hero(title: String, subtitle: String, index: Int) {
-    val ink = MaterialTheme.colorScheme.onSurface
-    Box(Modifier.fillMaxWidth().height(if (index == 0) 228.dp else 196.dp).clipToBounds()) {
-        Canvas(Modifier.align(Alignment.TopEnd).width(132.dp).fillMaxHeight()) {
-            val w = size.width
-            val h = size.height
-            when (index) {
-                0 -> {
-                    drawCircle(Blue, w * .82f, Offset(w * 1.12f, 0f))
-                    drawLine(
-                        Red,
-                        Offset(w * .29f, 24.dp.toPx()),
-                        Offset(w * .29f, h * .90f),
-                        1.5.dp.toPx(),
-                    )
-                    drawArc(
-                        ink,
-                        263f,
-                        73f,
-                        false,
-                        Offset(w * -.22f, h * .50f),
-                        androidx.compose.ui.geometry.Size(w * 1.9f, h * .78f),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),
-                    )
-                    drawCircle(Gold, 16.dp.toPx(), Offset(w * .29f, h * .53f))
+private fun ToolGrid(items: List<Tool>, columns: Int, open: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        items.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { tool ->
+                    Surface(onClick = { open(tool.route) }, modifier = Modifier.weight(1f).heightIn(min = 112.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 3.dp) {
+                        Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+                            Surface(color = tool.color.copy(alpha = .16f), shape = RoundedCornerShape(12.dp)) {
+                                Icon(tool.icon, null, Modifier.padding(9.dp).size(24.dp),
+                                    tint = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.onSurface else tool.color)
+                            }
+                            Text(tool.title, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                 }
-                1 -> {
-                    drawCircle(Gold, w * .58f, Offset(w * 1.08f, h * .39f))
-                    drawRect(
-                        Red,
-                        Offset(w * .24f, h * .55f),
-                        androidx.compose.ui.geometry.Size(24.dp.toPx(), 24.dp.toPx()),
-                    )
-                    drawLine(ink, Offset(w * .05f, h * .34f), Offset(w, h * .93f), 1.dp.toPx())
-                }
-                else -> {
-                    drawCircle(Blue, 23.dp.toPx(), Offset(w * .55f, h * .52f))
-                    drawLine(
-                        Gold,
-                        Offset(w * .68f, h * .09f),
-                        Offset(w * .68f, h * .93f),
-                        3.dp.toPx(),
-                    )
-                    drawLine(ink, Offset(0f, h * .82f), Offset(w, h * .23f), 1.dp.toPx())
-                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
-        }
-        Column(Modifier.align(Alignment.CenterStart).padding(start = 24.dp, end = 80.dp)) {
-            Text(
-                when (index) {
-                    0 -> "Image\nto PDF"
-                    1 -> "Photo\nEditing"
-                    else -> title
-                },
-                fontSize = 42.sp,
-                lineHeight = 41.sp,
-                letterSpacing = (-2).sp,
-                fontWeight = FontWeight.Normal,
-            )
-            Spacer(Modifier.height(7.dp))
-            HorizontalDivider(
-                Modifier.width(if (index == 0) 210.dp else 112.dp),
-                color = if (index == 1) Blue else Red,
-            )
-            Spacer(Modifier.height(7.dp))
-            Text(subtitle, Modifier.width(148.dp), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -415,44 +405,17 @@ fun Settings(vm: Workspace, connect: () -> Unit) {
     )
 }
 
-/** Reference artwork frames the conversion action at the end of the page. */
+@Composable
+fun PrimaryAction(label: String, enabled: Boolean = true, action: () -> Unit) {
+    Button(onClick = action, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White)) {
+        Text(label, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.width(10.dp))
+        Icon(Icons.Outlined.ArrowForward, null)
+    }
+}
+
 @Composable
 fun DocumentAction(busy: Boolean, action: () -> Unit, hasPages: Boolean) {
-    val ink = MaterialTheme.colorScheme.onSurface
-    Box(
-        Modifier.fillMaxWidth().height(94.dp).clipToBounds(),
-        contentAlignment = Alignment.BottomEnd,
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            drawCircle(
-                Red,
-                99.dp.toPx(),
-                Offset(size.width + 24.dp.toPx(), size.height + 59.dp.toPx()),
-            )
-            drawCircle(
-                Blue,
-                21.dp.toPx(),
-                Offset(size.width - 65.dp.toPx(), size.height - 51.dp.toPx()),
-            )
-            drawLine(
-                ink,
-                Offset(size.width - 156.dp.toPx(), size.height),
-                Offset(size.width, 7.dp.toPx()),
-                1.dp.toPx(),
-            )
-        }
-        Button(
-            onClick = action,
-            enabled = !busy,
-            modifier = Modifier.padding(bottom = 5.dp, end = 4.dp),
-            colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = Color(0xff181817),
-                    contentColor = Color.White,
-                ),
-        ) {
-            Text(if (busy) "Generating…" else if (hasPages) "Generate PDF" else "Add images")
-            Icon(Icons.Outlined.ArrowForward, null)
-        }
-    }
+    PrimaryAction(if (busy) "Generating…" else if (hasPages) "Create PDF" else "Add Images", !busy, action)
 }

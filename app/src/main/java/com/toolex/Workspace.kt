@@ -35,6 +35,7 @@ class Workspace(app: Application) : AndroidViewModel(app) {
         private set
 
     var tab by mutableIntStateOf(0)
+    var toolParent = 0
     val pages = mutableStateListOf<Photo>()
     var paper by mutableStateOf(Paper(size = defaults.paper, quality = defaults.pdf))
         private set
