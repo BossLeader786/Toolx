@@ -25,8 +25,8 @@ class Workspace(app: Application) : AndroidViewModel(app) {
     var defaults by
         mutableStateOf(
             Defaults(
-                prefs.getString("theme", "System")!!,
-                prefs.getString("page", "A4")!!,
+                "Light",
+                "Original",
                 prefs.getInt("pdf", 88),
                 prefs.getString("format", "JPG")!!,
                 prefs.getInt("jpg", 88),
@@ -37,13 +37,13 @@ class Workspace(app: Application) : AndroidViewModel(app) {
     var tab by mutableIntStateOf(0)
     var toolParent = 0
     val pages = mutableStateListOf<Photo>()
-    var paper by mutableStateOf(Paper(size = defaults.paper, quality = defaults.pdf))
+    var paper by mutableStateOf(Paper(size = "Original", margin = 0, quality = defaults.pdf))
         private set
 
     var photo by mutableStateOf<Photo?>(null)
         private set
 
-    private fun fresh() = Edit(format = defaults.format, quality = defaults.jpg)
+    private fun fresh() = Edit(format = photo?.format ?: "PNG", quality = 100)
 
     var edit by mutableStateOf(fresh())
         private set
@@ -297,7 +297,7 @@ class Workspace(app: Application) : AndroidViewModel(app) {
             try {
                 val uri = withContext(Dispatchers.IO) { storage.save(p.file, name, p.ext, p.mime) }
                 notice =
-                    "Saved to Toolex/" +
+                    "Saved to Toolx/" +
                         android.provider.DocumentsContract.getDocumentId(uri)
                             .substringAfterLast('/')
             } catch (e: Exception) {
