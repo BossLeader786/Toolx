@@ -9,6 +9,9 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -242,8 +245,13 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
                         incoming.add(engine.read(uri))
                     }
                 }
-                inputs.forEach { it.file.delete() }
-                inputs = incoming.toList()
+                if (route == 8) {
+                    require(inputs.size + incoming.size <= 16) { "Choose up to 16 PDFs." }
+                    inputs = inputs + incoming
+                } else {
+                    inputs.forEach { it.file.delete() }
+                    inputs = incoming.toList()
+                }
                 incoming.clear()
                 last = inputs.first().pages.toString()
                 first = "1"
@@ -270,12 +278,32 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Documents", style = MaterialTheme.typography.titleMedium); Text("${inputs.size} selected") }
-    FileSelectionArea(if (route == 8) "Select PDFs" else "Select PDF", if (route == 8) "Choose at least two PDFs" else "Tap to choose a PDF", Icons.Outlined.PictureAsPdf, !busy) { picker.launch(arrayOf("application/pdf")) }
+    if (route == 8 && inputs.isEmpty()) {
+        Surface(onClick = { picker.launch(arrayOf("application/pdf")) }, enabled = !busy,
+            modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+            Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(Icons.Outlined.PictureAsPdf, null, Modifier.size(36.dp), tint = Red)
+                    Text("+")
+                    Icon(Icons.Outlined.PictureAsPdf, null, Modifier.size(36.dp), tint = Red)
+                }
+                Text("↓", style = MaterialTheme.typography.titleLarge)
+                Icon(Icons.Outlined.PictureAsPdf, null, Modifier.size(36.dp), tint = Red)
+                Text("Select PDFs", style = MaterialTheme.typography.titleMedium)
+                Text("Combine multiple PDFs into one file", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    } else if (route == 8) {
+        OutlinedButton({ picker.launch(arrayOf("application/pdf")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Add more PDFs") }
+        Text("Files merge in the order shown", style = MaterialTheme.typography.bodySmall)
+    } else FileSelectionArea("Select PDF", "Tap to choose a PDF", Icons.Outlined.PictureAsPdf, !busy) { picker.launch(arrayOf("application/pdf")) }
     inputs.forEachIndexed { index, input ->
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow,
             shadowElevation = 2.dp) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
-                Entry(input.name, "${bytes(input.file.length())} · ${input.pages} pages",
+                Entry(if (route == 8) "${index + 1}. ${input.name}" else input.name, "${bytes(input.file.length())} · ${input.pages} pages",
                     Icons.Outlined.PictureAsPdf) { if (!busy) picker.launch(arrayOf("application/pdf")) }
                 if (route == 8) {
                     Row {
@@ -283,6 +311,10 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
                             inputs = inputs.toMutableList().apply { add(index - 1, removeAt(index)) }
                             result = null
                         }, enabled = !busy && index > 0) { Text("Move earlier") }
+                        TextButton({
+                            inputs = inputs.toMutableList().apply { add(index + 1, removeAt(index)) }
+                            result = null
+                        }, enabled = !busy && index < inputs.lastIndex) { Text("Move later") }
                         TextButton({
                             inputs = inputs.toMutableList().apply { removeAt(index).file.delete() }
                             result = null
@@ -292,16 +324,19 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
             }
         }
     }
+    if (route == 8 && inputs.isNotEmpty()) Text("${inputs.size} PDFs → 1 PDF · ${inputs.sumOf { it.pages }} total pages", style = MaterialTheme.typography.bodySmall)
     if (route != 8) ConfigurationCard {
     if (route == 4) {
         Text("Compression Level", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Low", "Medium", "High").forEachIndexed { index, name ->
                 FilterChip(level == index, { level = index; result = null }, { Text(name) },
-                    modifier = Modifier.weight(1f), enabled = !busy)
+                    modifier = Modifier.weight(1f), enabled = !busy, leadingIcon = { Canvas(Modifier.size(15.dp)) {
+                        for (j in 0..2) { val h = size.height * (.35f + .3f*j); drawRect(if (j <= index) ComposeColor(0xff75618f) else ComposeColor(0xffded6d1), androidx.compose.ui.geometry.Offset(j*size.width/3, size.height-h), androidx.compose.ui.geometry.Size(size.width/5,h)) }
+                    } })
             }
         }
-        Text(listOf("Best quality", "Balanced", "Smallest size")[level])
+        Text(listOf("Higher quality · Larger file", "Balanced quality and file size", "Smaller file · Reduced image quality")[level])
     }
     if (route == 7) {
         Choice("Pages", if (allPages) "All pages (ZIP)" else "One page (JPG)",
