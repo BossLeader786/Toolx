@@ -317,6 +317,9 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
         11 -> "Extract Pages"
         else -> "Protect PDF"
     }
+    if (route == 4 && result == null && !busy && inputs.isNotEmpty()) {
+        Text("Output size is measured after compression.", style = MaterialTheme.typography.bodySmall)
+    }
     PrimaryAction(action, !busy && inputs.size >= (if (route == 8) 2 else 1)) {
         scope.launch {
             busy = true

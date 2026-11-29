@@ -15,6 +15,28 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PdfOperationsTest {
     @Test
+    fun compressesAnImageHeavyPdf() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val studio = Studio(context)
+        val operations = PdfOperations(studio)
+        val sample = studio.inspect(android.net.Uri.parse(
+            "android.resource://${context.packageName}/${R.drawable.studio_photo}"))
+        val source = studio.document(listOf(sample), Paper(quality = 100)) {}
+        try {
+            val input = PdfInput(source.file, "Scan.pdf", 1)
+            val compressed = operations.process(4, listOf(input), 2, 1, 1, "")
+            try {
+                assertTrue(compressed.file.length() < source.file.length())
+                PDDocument.load(compressed.file).use { assertEquals(1, it.numberOfPages) }
+            } finally {
+                compressed.file.delete()
+            }
+        } finally {
+            source.file.delete()
+        }
+    }
+
+    @Test
     fun producesReadableDocumentsAndPageImages() = runBlocking {
         val studio = Studio(InstrumentationRegistry.getInstrumentation().targetContext)
         val operations = PdfOperations(studio)
