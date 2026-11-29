@@ -56,7 +56,11 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
     var arranged by remember { mutableStateOf<Int?>(null) }
     val pages = vm.pages
     val busy = vm.importing || vm.generating
-    (pages.indices.toList() + listOf(-1)).chunked(3).forEach { row ->
+    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Images", style = MaterialTheme.typography.titleMedium); Text("${pages.size} selected") }
+    if (pages.isEmpty()) FileSelectionArea("Add Images", "Tap to select images", Icons.Outlined.Image, !busy) { picker.launch(arrayOf("image/*")) }
+    else (pages.indices.toList() + listOf(-1)).chunked(3).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { i ->
                 val shape = MaterialTheme.shapes.medium
@@ -106,13 +110,17 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
         )
     }
     val paper = vm.paper
+    Text("PDF configuration", style = MaterialTheme.typography.titleMedium)
+    ConfigurationCard {
     Choice("Page Size", paper.size, sizes) { vm.configure(paper.copy(size = it)) }
+    HorizontalDivider()
     Text("Orientation", style = MaterialTheme.typography.labelLarge)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf("Auto", "Portrait", "Landscape").forEach { mode ->
             FilterChip(paper.orientation == mode, { vm.configure(paper.copy(orientation = mode)) }, { Text(mode) })
         }
     }
+    HorizontalDivider()
     TextButton({ advanced = !advanced }) { Text(if (advanced) "Hide PDF options" else "More PDF options") }
     androidx.compose.animation.AnimatedVisibility(advanced) {
         val p = vm.paper
@@ -133,11 +141,7 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
             Choice("Target unit", p.unit, listOf("KB", "MB")) { vm.configure(p.copy(unit = it)) }
         }
     }
-    DocumentAction(
-        busy = vm.generating || vm.importing,
-        action = { if (pages.isEmpty()) picker.launch(arrayOf("image/*")) else vm.generate() },
-        hasPages = pages.isNotEmpty(),
-    )
+    }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (vm.pdfStatus.isNotEmpty()) Text(vm.pdfStatus)
     vm.pdf?.let { product ->
@@ -149,6 +153,15 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
         TextButton({ preview = true }) { Text("Preview") }
         Export(vm, product, "Document", connect)
         if (preview) PdfPreview(product, pages.size) { preview = false }
+    }
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+    DocumentAction(
+        busy = vm.generating || vm.importing,
+        action = { if (pages.isEmpty()) picker.launch(arrayOf("image/*")) else vm.generate() },
+        hasPages = pages.isNotEmpty(),
+    )
+    }
     }
 }
 
