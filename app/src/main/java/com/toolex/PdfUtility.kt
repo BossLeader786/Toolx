@@ -330,7 +330,7 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
         Text("Compression Level", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Low", "Medium", "High").forEachIndexed { index, name ->
-                FilterChip(level == index, { level = index; result = null }, { Text(name) },
+                FilterChip(level == index, { level = index; result = null }, { FitLabel(name, 14) },
                     modifier = Modifier.weight(1f), enabled = !busy, leadingIcon = { Canvas(Modifier.size(15.dp)) {
                         for (j in 0..2) { val h = size.height * (.35f + .3f*j); drawRect(if (j <= index) ComposeColor(0xff75618f) else ComposeColor(0xffded6d1), androidx.compose.ui.geometry.Offset(j*size.width/3, size.height-h), androidx.compose.ui.geometry.Size(size.width/5,h)) }
                     } })
