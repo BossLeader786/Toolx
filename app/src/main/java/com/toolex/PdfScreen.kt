@@ -124,7 +124,7 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
     Text("Orientation", style = MaterialTheme.typography.labelLarge)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf("Auto", "Portrait", "Landscape").forEach { mode ->
-            FilterChip(paper.orientation == mode, { vm.configure(paper.copy(orientation = mode)) }, { Text(mode) },
+            FilterChip(paper.orientation == mode, { vm.configure(paper.copy(orientation = mode)) }, { FitLabel(mode, 14) },
                 leadingIcon = { Canvas(Modifier.size(16.dp)) {
                     val w = if (mode == "Landscape") size.width else size.width * .65f
                     val h = if (mode == "Portrait") size.height else size.height * .65f
