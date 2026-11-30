@@ -12,8 +12,8 @@ android {
         applicationId = "com.toolex"
         minSdk = 24
         targetSdk = 36
-        versionCode = 7
-        versionName = "2.0.5"
+        versionCode = System.getenv("TOOLX_BUILD_CODE")?.toIntOrNull() ?: 7
+        versionName = "2.0.5" + (System.getenv("TOOLX_BUILD_NUMBER")?.let { "-build-$it" } ?: "")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -28,11 +28,21 @@ android {
         jvmTarget = "17"
     }
 
+    val ciKey = System.getenv("TOOLX_KEYSTORE_PATH")
+    if (!ciKey.isNullOrBlank()) {
+        signingConfigs.create("ciRelease") {
+            storeFile = file(ciKey)
+            storePassword = System.getenv("TOOLX_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("TOOLX_KEY_ALIAS")
+            keyPassword = System.getenv("TOOLX_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (ciKey.isNullOrBlank()) "debug" else "ciRelease")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), rootProject.file("app/proguard-rules.pro"))
         }
     }
