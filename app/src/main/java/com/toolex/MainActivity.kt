@@ -20,6 +20,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.platform.LocalDensity
 import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -345,10 +349,10 @@ private fun PremiumHero(open: () -> Unit) {
                 val q = Path().apply { moveTo(w*.55f,h); cubicTo(w*.68f,h*.56f,w*.79f,h*.54f,w,h*.56f); lineTo(w,h); close() }
                 drawPath(q,Brush.linearGradient(listOf(Color(0xff3974b8),Color(0xff00244e))))
             }
-            Column(Modifier.padding(22.dp).widthIn(max = 220.dp)) {
-                Text("All Essential\nTools in\nOne Place", fontSize = 29.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black)
+            Column(Modifier.padding(22.dp).widthIn(max = 250.dp)) {
+                FitLabel("All Essential\nTools in\nOne Place", 29, 3, FontWeight.Black, TextAlign.Start)
                 Spacer(Modifier.height(9.dp))
-                Text("Edit · Convert · Compress ·\nCreate · More", fontSize = 13.sp)
+                FitLabel("Edit · Convert · Compress ·\nCreate · More", 13, 2, FontWeight.Normal, TextAlign.Start)
             }
             Surface(onClick = open, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).size(46.dp), shape = RoundedCornerShape(50), color = Color.White) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ArrowForward, "All tools", tint = Ink) } }
         }
@@ -383,22 +387,24 @@ private fun ToolCatalogue(pdfOnly: Boolean, open: (Int) -> Unit) {
     }
     BoxWithConstraints {
         ToolGrid(tools.filter { (category == "All" || it.category == category) && it.title.contains(query, ignoreCase = true) },
-            if (maxWidth >= 350.dp) 3 else 2, open)
+            3, open)
     }
 }
 
 @Composable
 private fun ToolGrid(items: List<Tool>, columns: Int, open: (Int) -> Unit, homeStyle: Boolean = false) {
+    BoxWithConstraints {
+    val count = if (maxWidth < 260.dp) 2 else columns
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        items.chunked(columns).forEach { row ->
+        items.chunked(count).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { tool ->
-                    Surface(onClick = { open(tool.route) }, modifier = Modifier.weight(1f).heightIn(min = 116.dp),
+                    Surface(onClick = { open(tool.route) }, modifier = Modifier.weight(1f).height(116.dp),
                         shape = RoundedCornerShape(24.dp),
                         color = if (homeStyle) androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceContainerLow, tool.color, .12f) else MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 4.dp) {
                         Box {
                             Column(
-                                Modifier.fillMaxWidth().padding(if (homeStyle) 14.dp else 10.dp),
+                                Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 10.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                             ) {
@@ -409,20 +415,19 @@ private fun ToolGrid(items: List<Tool>, columns: Int, open: (Int) -> Unit, homeS
                                     val tint = when {
                                         homeStyle && tool.color == Gold -> Color(0xff946000)
                                         homeStyle -> tool.color
-                                        isSystemInDarkTheme() -> MaterialTheme.colorScheme.onSurface
-                                        else -> tool.color
+                                        else -> MaterialTheme.colorScheme.onSurface
                                     }
                                     Icon(tool.icon, null, Modifier.padding(5.dp).size(32.dp), tint = tint)
                                 }
-                                Text(tool.title, textAlign = TextAlign.Center,
-                                    fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                                FitLabel(tool.title, 14, 2, FontWeight.Bold)
                             }
                         }
                     }
                 }
-                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(count - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+    }
     }
 }
 
@@ -546,5 +551,25 @@ fun FileSelectionArea(label: String, subtitle: String, icon: ImageVector, enable
 fun ConfigurationCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    }
+}
+
+@Composable
+fun FitLabel(value: String, preferred: Int, lines: Int = 1, weight: FontWeight = FontWeight.Normal, alignment: TextAlign = TextAlign.Center) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints {
+        val width = with(density) { maxWidth.roundToPx() }.coerceAtLeast(1)
+        val style = MaterialTheme.typography.bodyMedium
+        val font = remember(value, width, density, style, preferred, lines, weight) {
+            (preferred downTo 8).firstOrNull { n ->
+                val candidate = style.copy(fontSize = n.sp, lineHeight = (n * 1.15f).sp, fontWeight = weight)
+                val result = measurer.measure(value, style = candidate, maxLines = lines, constraints = Constraints(maxWidth = width))
+                !result.hasVisualOverflow && value.split(Regex("\\s+")).all { word ->
+                    measurer.measure(word, style = candidate, softWrap = false).size.width <= width
+                }
+            } ?: 8
+        }
+        Text(value, fontSize = font.sp, lineHeight = (font * 1.15f).sp, fontWeight = weight, textAlign = alignment, maxLines = lines)
     }
 }
