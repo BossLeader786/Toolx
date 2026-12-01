@@ -116,11 +116,10 @@ fun ImageUtility(vm: Workspace, resize: Boolean, connect: () -> Unit) {
         }
         }
         output?.let {
-            Text("Output · ${it.width} × ${it.height} · ${bytes(it.file.length())}")
             Export(vm, it, source.name.substringBeforeLast('.') + if (resize) "_resized" else "_converted", connect)
         }
     }
-    if (busy) GentleWaveLoader()
+    if (busy) ProcessingScreen("Processing…")
     if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
