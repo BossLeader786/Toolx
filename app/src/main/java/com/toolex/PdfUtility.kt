@@ -360,18 +360,9 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
     if (route == 4 && result == null && !busy && inputs.isNotEmpty()) {
         Text("Output size is measured after compression.", style = MaterialTheme.typography.bodySmall)
     }
-    if (busy) GentleWaveLoader()
+    if (busy) ProcessingScreen("Processing…")
     if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
     result?.let { product ->
-        val length = product.file.length()
-        Text("Output size · ${bytes(length)}")
-        if (route == 4) {
-            val reduction = 100.0 * (inputs.first().file.length() - length) / inputs.first().file.length()
-            Text(if (reduction == 0.0) "No size reduction for this document."
-                else "%.1f%% smaller".format(reduction))
-            TextButton({ preview = true }) { Text("Preview") }
-            if (preview) PdfPreview(product, inputs.first().pages) { preview = false }
-        }
         Export(vm, product, "Toolx-${action.substringBefore(' ').lowercase()}", connect)
     }
     }
