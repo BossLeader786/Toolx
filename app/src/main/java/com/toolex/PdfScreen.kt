@@ -240,7 +240,7 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit, titl
             animationSpec = androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.CubicBezierEasing(.2f,.8f,.2f,1f)), label = "Result push"
         )
         Surface(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * offset }, color = Color(0xfffff5f0)) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(bottom = 96.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             IconButton({ resultOpen = false }, Modifier.size(24.dp)) { Icon(Icons.Outlined.ArrowBack, "Back") }
             Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -284,7 +284,7 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit, titl
                 ResultAction("Rename", Icons.Outlined.Edit) { rename = true }
             }
         }
-        Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 48.dp)) {
+        Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp)) {
             PrimaryAction(if (p.mime == "application/pdf") "Save PDF" else "Save file") {
                 vm.keepForViewer(p)
                 save.launch(displayName)
