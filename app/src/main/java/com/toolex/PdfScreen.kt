@@ -23,6 +23,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.FileProvider
 import kotlin.math.*
 import kotlinx.coroutines.Dispatchers
@@ -61,15 +63,14 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
     val busy = vm.importing || vm.generating
     Column(Modifier.fillMaxSize()) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Images", style = MaterialTheme.typography.titleMedium); Text("${pages.size} selected") }
-    if (pages.isEmpty()) FileSelectionArea("Add Images", "Tap to select images", Icons.Outlined.Image, !busy) { picker.launch(arrayOf("image/*")) }
-    else (pages.indices.toList() + listOf(-1)).chunked(3).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { i ->
-                val shape = MaterialTheme.shapes.medium
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Images", style = MaterialTheme.typography.titleMedium); Text("${pages.size} selected", color = Color(0xff81736e), fontSize = 12.sp) }
+    if (pages.isEmpty()) FileSelectionArea("Select images", "Choose from your device", Icons.Outlined.Collections, !busy) { picker.launch(arrayOf("image/*")) }
+    else Row(Modifier.fillMaxWidth().height(200.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            (pages.indices.toList() + listOf(-1)).forEach { i ->
+                val shape = RoundedCornerShape(10.dp)
                 if (i == -1) {
                     Surface(onClick = { picker.launch(arrayOf("image/*")) }, enabled = !busy,
-                        modifier = Modifier.weight(1f).height(88.dp), shape = shape,
+                        modifier = Modifier.width(82.dp).height(105.dp), shape = shape,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center) {
@@ -79,7 +80,7 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
                     }
                 } else {
                     val item = pages[i]
-                    Box(Modifier.weight(1f).height(88.dp).clip(shape)) {
+                    Box(Modifier.width(82.dp).height(105.dp).clip(shape)) {
                         Thumb(vm, item, 240, Modifier.fillMaxSize().clickable { arranged = i }, ContentScale.Crop)
                         FilledIconButton(onClick = { vm.move(i, -1) }, enabled = !busy,
                             modifier = Modifier.align(Alignment.TopEnd).size(40.dp),
@@ -91,8 +92,6 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
                     }
                 }
             }
-            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-        }
     }
     arranged?.takeIf { it in pages.indices }?.let { i ->
         AlertDialog(
@@ -113,32 +112,35 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
         )
     }
     val paper = vm.paper
-    Text("PDF configuration", style = MaterialTheme.typography.titleMedium)
     ConfigurationCard {
-    Choice("Page Size", paper.size, sizes) { vm.configure(paper.copy(size = it)) }
-    Text(when (paper.size) {
-        "A4" -> "Standard printing paper · 210 × 297 mm"
-        "A5" -> "Small paper · 148 × 210 mm"
-        "Letter" -> "US standard · 216 × 279 mm"
-        else -> "Same size as your image"
-    }, style = MaterialTheme.typography.bodySmall)
-    HorizontalDivider()
-    Text("Orientation", style = MaterialTheme.typography.labelLarge)
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf("Auto", "Portrait", "Landscape").forEach { mode ->
-            FilterChip(paper.orientation == mode, { vm.configure(paper.copy(orientation = mode)) }, { FitLabel(mode, 14) },
-                leadingIcon = { Canvas(Modifier.size(16.dp)) {
-                    val w = if (mode == "Landscape") size.width else size.width * .65f
-                    val h = if (mode == "Portrait") size.height else size.height * .65f
-                    drawRect(Color(0xff77746d), androidx.compose.ui.geometry.Offset((size.width-w)/2,(size.height-h)/2),
-                        androidx.compose.ui.geometry.Size(w,h), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
-                    if (mode == "Auto") drawLine(Color(0xff77746d), androidx.compose.ui.geometry.Offset(0f,size.height), androidx.compose.ui.geometry.Offset(size.width,0f), 1.dp.toPx())
-                } })
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("PDF configuration", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        ToolInfo("Choose the paper size and direction of your PDF pages.")
+    }
+    Spacer(Modifier.height(10.dp))
+    Text("Page Size", color = Color(0xff81736e), fontSize = 12.sp)
+    var sizeOpen by remember { mutableStateOf(false) }
+    Box {
+        Surface(onClick = { sizeOpen = true }, modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp), color = Color.Transparent,
+            border = BorderStroke(1.dp, Color(0xffe1d7d2))) {
+            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(paper.size, Modifier.weight(1f), fontSize = 14.sp)
+                Icon(Icons.Outlined.ArrowDropDown, null)
+            }
+        }
+        DropdownMenu(sizeOpen, { sizeOpen = false }) {
+            sizes.forEach { size -> DropdownMenuItem(text = { Text(size) }, onClick = { sizeOpen = false; vm.configure(paper.copy(size = size)) }) }
         }
     }
-    Text(when (paper.orientation) { "Portrait" -> "Vertical pages"; "Landscape" -> "Horizontal pages"; else -> "Follows image direction automatically" }, style = MaterialTheme.typography.bodySmall)
-    HorizontalDivider()
-    TextButton({ advanced = !advanced }) { Text(if (advanced) "Hide PDF options" else "More PDF options") }
+    Spacer(Modifier.height(10.dp))
+    Text("Orientation", color = Color(0xff81736e), fontSize = 12.sp)
+    ToolSegments(listOf("Auto", "Portrait", "Landscape"), paper.orientation) { vm.configure(paper.copy(orientation = it)) }
+    Spacer(Modifier.height(10.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(if (advanced) "Hide PDF options" else "More PDF options", Modifier.weight(1f).clickable { advanced = !advanced }, color = Red, fontSize = 14.sp)
+        ToolInfo("Adjust page margins, image quality, placement and target file size.")
+    }
     androidx.compose.animation.AnimatedVisibility(advanced) {
         val p = vm.paper
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -162,7 +164,7 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
     if (vm.generating) ProcessingScreen("Creating PDF…")
     if (vm.pdfStatus.isNotEmpty()) Text(vm.pdfStatus)
     vm.pdf?.let { product ->
-        Export(vm, product, "Document", connect)
+        Export(vm, product, "Images_001", connect, "Images to PDF")
     }
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
