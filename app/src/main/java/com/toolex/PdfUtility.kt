@@ -9,8 +9,6 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -276,31 +274,11 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
     }
     Column(Modifier.fillMaxSize()) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Documents", style = MaterialTheme.typography.titleMedium); Text("${inputs.size} selected") }
-    if (route == 8 && inputs.isEmpty()) {
-        Surface(onClick = { picker.launch(arrayOf("application/pdf")) }, enabled = !busy,
-            modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-            Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Icons.Outlined.PictureAsPdf, null, Modifier.size(36.dp), tint = Red)
-                    Text("+")
-                    Icon(Icons.Outlined.PictureAsPdf, null, Modifier.size(36.dp), tint = Red)
-                }
-                Text("↓", style = MaterialTheme.typography.titleLarge)
-                Icon(Icons.Outlined.PictureAsPdf, null, Modifier.size(36.dp), tint = Red)
-                Text("Select PDFs", style = MaterialTheme.typography.titleMedium)
-                Text("Combine multiple PDFs into one file", style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    } else if (route == 8) {
-        OutlinedButton({ picker.launch(arrayOf("application/pdf")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Add more PDFs") }
-        Text("Files merge in the order shown", style = MaterialTheme.typography.bodySmall)
-    } else if (inputs.isEmpty()) FileSelectionArea("Select PDF", "Choose from your device", Icons.Outlined.PictureAsPdf, !busy) { picker.launch(arrayOf("application/pdf")) }
+    if (inputs.isEmpty()) FileSelectionArea(if (route == 8) "Select PDFs" else "Select PDF", "", Icons.Outlined.PictureAsPdf, !busy) { picker.launch(arrayOf("application/pdf")) }
+    else if (route == 8) TextButton({ picker.launch(arrayOf("application/pdf")) }, enabled = !busy) { Text("+ Add PDFs") }
     inputs.forEachIndexed { index, input ->
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shadowElevation = 2.dp) {
+            shadowElevation = 0.dp) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
                 Entry(if (route == 8) "${index + 1}. ${input.name}" else input.name, "${bytes(input.file.length())} · ${input.pages} pages",
                     Icons.Outlined.PictureAsPdf) { if (!busy) picker.launch(arrayOf("application/pdf")) }
@@ -309,11 +287,11 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
                         TextButton({
                             inputs = inputs.toMutableList().apply { add(index - 1, removeAt(index)) }
                             result = null
-                        }, enabled = !busy && index > 0) { Text("Move earlier") }
+                        }, enabled = !busy && index > 0) { Text("↑") }
                         TextButton({
                             inputs = inputs.toMutableList().apply { add(index + 1, removeAt(index)) }
                             result = null
-                        }, enabled = !busy && index < inputs.lastIndex) { Text("Move later") }
+                        }, enabled = !busy && index < inputs.lastIndex) { Text("↓") }
                         TextButton({
                             inputs = inputs.toMutableList().apply { removeAt(index).file.delete() }
                             result = null
@@ -323,14 +301,11 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
             }
         }
     }
-    if (route == 8 && inputs.isNotEmpty()) Text("${inputs.size} PDFs → 1 PDF · ${inputs.sumOf { it.pages }} total pages", style = MaterialTheme.typography.bodySmall)
-    if (route != 8) ConfigurationCard {
+    if (route != 8 && inputs.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     if (route == 4) {
-        Text("Compression Level", style = MaterialTheme.typography.titleMedium)
         ToolSegments(listOf("Low", "Medium", "High"), listOf("Low", "Medium", "High")[level], !busy) {
             level = listOf("Low", "Medium", "High").indexOf(it); result = null
         }
-        Text(listOf("Higher quality · Larger file", "Balanced quality and file size", "Smaller file · Reduced image quality")[level])
     }
     if (route == 7) {
         Choice("Pages", if (allPages) "All pages (ZIP)" else "One page (JPG)",
@@ -350,9 +325,6 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
     }
     if (route == 12) OutlinedTextField(password, { password = it; result = null }, enabled = !busy,
         label = { Text("Open password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-    }
-    if (route == 4 && result == null && !busy && inputs.isNotEmpty()) {
-        Text("Output size is measured after compression.", style = MaterialTheme.typography.bodySmall)
     }
     if (busy) ProcessingScreen("Processing…")
     if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
