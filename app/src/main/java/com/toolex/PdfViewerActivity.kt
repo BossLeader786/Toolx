@@ -48,19 +48,37 @@ class PdfViewerActivity : ComponentActivity() {
         var error by remember { mutableStateOf("") }
         var name by remember { mutableStateOf("PDF document") }
         val list = rememberLazyListState()
-        LaunchedEffect(uri) {
+        var password by remember { mutableStateOf("") }
+        var submitted by remember { mutableStateOf("") }
+        var attempt by remember { mutableIntStateOf(0) }
+        var locked by remember { mutableStateOf(false) }
+        LaunchedEffect(uri, attempt) {
+            error = ""
+            locked = false
             try {
                 withContext(Dispatchers.IO) {
                     val f = File.createTempFile("viewer-", ".pdf", cacheDir)
                     try {
                         requireNotNull(contentResolver.openInputStream(uri)).use { input -> f.outputStream().use { input.copyTo(it) } }
+                        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext)
+                        com.tom_roush.pdfbox.pdmodel.PDDocument.load(f, submitted).use { document ->
+                            if (document.isEncrypted) {
+                                val unlocked = File.createTempFile("unlocked-", ".pdf", cacheDir)
+                                try {
+                                    document.setAllSecurityToBeRemoved(true)
+                                    document.save(unlocked)
+                                    check(unlocked.copyTo(f, overwrite = true).exists())
+                                } finally { unlocked.delete() }
+                            }
+                        }
                         val pages = PdfRenderer(ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)).use { it.pageCount }
                         val title = runCatching { contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull()
                         withContext(Dispatchers.Main) { file = f; count = pages; name = title ?: "PDF document" }
                     } catch (e: Exception) { f.delete(); throw e }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) { error = "Unable to open PDF. It may be damaged or password protected." }
+            catch (e: com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException) { locked = true; password = "" }
+            catch (e: Exception) { error = "Unable to open PDF. It may be damaged or unsupported." }
         }
         DisposableEffect(file) { val current = file; onDispose { current?.delete() } }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -71,7 +89,15 @@ class PdfViewerActivity : ComponentActivity() {
                     runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share PDF")) }
                 }) { Text("Share") }
             }
-            if (error.isNotEmpty()) Text(error, Modifier.padding(20.dp))
+            if (locked) {
+                AlertDialog(onDismissRequest = { finish() }, title = { Text("Password protected PDF") },
+                    text = { Column { Text(if (attempt == 0) "Enter the document password." else "Incorrect password. Try again.")
+                        OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true,
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                    } },
+                    confirmButton = { TextButton({ submitted = password; password = ""; attempt++ }) { Text("Open") } },
+                    dismissButton = { TextButton({ finish() }) { Text("Cancel") } })
+            } else if (error.isNotEmpty()) Text(error, Modifier.padding(20.dp))
             else if (file == null) GentleWaveLoader()
             else {
                 Text("${list.firstVisibleItemIndex + 1} / $count", Modifier.align(Alignment.CenterHorizontally).padding(8.dp))
