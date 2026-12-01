@@ -116,7 +116,7 @@ fun ImageUtility(vm: Workspace, resize: Boolean, connect: () -> Unit) {
         }
         }
         output?.let {
-            Export(vm, it, source.name.substringBeforeLast('.') + if (resize) "_resized" else "_converted", connect)
+            Export(vm, it, source.name.substringBeforeLast('.') + if (resize) "_resized" else "_converted", connect, if (resize) "Image Resize" else "PNG ↔ JPG")
         }
     }
     if (busy) ProcessingScreen("Processing…")
