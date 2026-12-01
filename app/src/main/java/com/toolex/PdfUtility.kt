@@ -231,7 +231,6 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
     var first by remember { mutableStateOf("1") }
     var last by remember { mutableStateOf("1") }
     var password by remember { mutableStateOf("") }
-    var preview by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) scope.launch {
             busy = true
@@ -298,7 +297,7 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
     } else if (route == 8) {
         OutlinedButton({ picker.launch(arrayOf("application/pdf")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Add more PDFs") }
         Text("Files merge in the order shown", style = MaterialTheme.typography.bodySmall)
-    } else FileSelectionArea("Select PDF", "Tap to choose a PDF", Icons.Outlined.PictureAsPdf, !busy) { picker.launch(arrayOf("application/pdf")) }
+    } else if (inputs.isEmpty()) FileSelectionArea("Select PDF", "Choose from your device", Icons.Outlined.PictureAsPdf, !busy) { picker.launch(arrayOf("application/pdf")) }
     inputs.forEachIndexed { index, input ->
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow,
             shadowElevation = 2.dp) {
@@ -328,13 +327,8 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
     if (route != 8) ConfigurationCard {
     if (route == 4) {
         Text("Compression Level", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("Low", "Medium", "High").forEachIndexed { index, name ->
-                FilterChip(level == index, { level = index; result = null }, { FitLabel(name, 14) },
-                    modifier = Modifier.weight(1f), enabled = !busy, leadingIcon = { Canvas(Modifier.size(15.dp)) {
-                        for (j in 0..2) { val h = size.height * (.35f + .3f*j); drawRect(if (j <= index) ComposeColor(0xff75618f) else ComposeColor(0xffded6d1), androidx.compose.ui.geometry.Offset(j*size.width/3, size.height-h), androidx.compose.ui.geometry.Size(size.width/5,h)) }
-                    } })
-            }
+        ToolSegments(listOf("Low", "Medium", "High"), listOf("Low", "Medium", "High")[level], !busy) {
+            level = listOf("Low", "Medium", "High").indexOf(it); result = null
         }
         Text(listOf("Higher quality · Larger file", "Balanced quality and file size", "Smaller file · Reduced image quality")[level])
     }
@@ -363,7 +357,7 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
     if (busy) ProcessingScreen("Processing…")
     if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
     result?.let { product ->
-        Export(vm, product, "Toolx-${action.substringBefore(' ').lowercase()}", connect)
+        Export(vm, product, "Toolx-${action.substringBefore(' ').lowercase()}", connect, when(route) { 4 -> "PDF Compressor"; 7 -> "PDF to Images"; 8 -> "Merge PDF"; 11 -> "Split PDF"; else -> "Protect PDF" })
     }
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
