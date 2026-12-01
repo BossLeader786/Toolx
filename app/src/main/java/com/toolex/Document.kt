@@ -38,6 +38,7 @@ data class Layout(
 fun layout(w: Int, h: Int, paper: Paper): Layout {
     val pair =
         when (paper.size) {
+            "A3" -> 841.89 to 1190.55
             "A4" -> 595.28 to 841.89
             "A5" -> 419.53 to 595.28
             "Letter" -> 612.0 to 792.0
@@ -63,7 +64,7 @@ suspend fun Studio.document(
         val file = temp("pdf")
         val writer = PdfBuilder(file)
         try {
-            writer.open("Toolex")
+            writer.open("Toolx")
             photos.forEachIndexed { index, photo ->
                 currentCoroutineContext().ensureActive()
                 progress("Page ${index+1} of ${photos.size} · quality $quality")
