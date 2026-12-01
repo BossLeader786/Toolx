@@ -64,9 +64,8 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
     val busy = vm.importing || vm.generating
     Column(Modifier.fillMaxSize()) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Images", style = MaterialTheme.typography.titleMedium); Text("${pages.size} selected", color = Color(0xff81736e), fontSize = 12.sp) }
     if (pages.isEmpty()) FileSelectionArea("Select images", "Choose from your device", Icons.Outlined.Collections, !busy) { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-    else Row(Modifier.fillMaxWidth().height(200.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    else Row(Modifier.fillMaxWidth().height(128.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             (pages.indices.toList() + listOf(-1)).forEach { i ->
                 val shape = RoundedCornerShape(10.dp)
                 if (i == -1) {
@@ -113,38 +112,22 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
         )
     }
     val paper = vm.paper
-    ConfigurationCard {
+    if (pages.isNotEmpty()) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("PDF configuration", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        ToolInfo("Choose the paper size and direction of your PDF pages.")
-    }
-    Spacer(Modifier.height(10.dp))
-    Text("Page Size", color = Color(0xff81736e), fontSize = 12.sp)
-    var sizeOpen by remember { mutableStateOf(false) }
-    Box {
-        Surface(onClick = { sizeOpen = true }, modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp), color = Color.Transparent,
-            border = BorderStroke(1.dp, Color(0xffe1d7d2))) {
-            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(paper.size, Modifier.weight(1f), fontSize = 14.sp)
-                Icon(Icons.Outlined.ArrowDropDown, null)
+        Text("${pages.size} pages", Modifier.weight(1f), fontSize = 12.sp, color = Color(0xff81736e))
+        var sizeOpen by remember { mutableStateOf(false) }
+        Box {
+            TextButton({ sizeOpen = true }, enabled = !busy) { Text(paper.size); Icon(Icons.Outlined.ArrowDropDown, null) }
+            DropdownMenu(sizeOpen, { sizeOpen = false }) {
+                sizes.forEach { size -> DropdownMenuItem(text = { Text(size) }, onClick = { sizeOpen = false; vm.configure(paper.copy(size = size)) }) }
             }
         }
-        DropdownMenu(sizeOpen, { sizeOpen = false }) {
-            sizes.forEach { size -> DropdownMenuItem(text = { Text(size) }, onClick = { sizeOpen = false; vm.configure(paper.copy(size = size)) }) }
-        }
-    }
-    Spacer(Modifier.height(10.dp))
-    Text("Orientation", color = Color(0xff81736e), fontSize = 12.sp)
-    ToolSegments(listOf("Auto", "Portrait", "Landscape"), paper.orientation) { vm.configure(paper.copy(orientation = it)) }
-    Spacer(Modifier.height(10.dp))
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(if (advanced) "Hide PDF options" else "More PDF options", Modifier.weight(1f).clickable { advanced = !advanced }, color = Red, fontSize = 14.sp)
-        ToolInfo("Adjust page margins, image quality, placement and target file size.")
+        IconButton({ advanced = !advanced }, enabled = !busy) { Icon(Icons.Outlined.Settings, "Advanced options") }
     }
     androidx.compose.animation.AnimatedVisibility(advanced) {
         val p = vm.paper
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (p.size != "Original") ToolSegments(listOf("Auto", "Portrait", "Landscape"), p.orientation) { vm.configure(p.copy(orientation = it)) }
             Choice("Placement", p.fit, listOf("Fit", "Fill")) { vm.configure(p.copy(fit = it)) }
             Dial("Margin (pt)", p.margin.toFloat(), 0f..72f) {
                 vm.configure(p.copy(margin = it.toInt()))
