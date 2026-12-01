@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.ui.graphics.Color
@@ -54,7 +55,7 @@ fun Thumb(vm: Workspace, p: Photo, side: Int, modifier: Modifier, scale: Content
 @Composable
 fun PdfScreen(vm: Workspace, connect: () -> Unit) {
     val picker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
+        rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) {
             vm.import(it, false)
         }
     var advanced by rememberSaveable { mutableStateOf(false) }
@@ -64,12 +65,12 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Images", style = MaterialTheme.typography.titleMedium); Text("${pages.size} selected", color = Color(0xff81736e), fontSize = 12.sp) }
-    if (pages.isEmpty()) FileSelectionArea("Select images", "Choose from your device", Icons.Outlined.Collections, !busy) { picker.launch(arrayOf("image/*")) }
+    if (pages.isEmpty()) FileSelectionArea("Select images", "Choose from your device", Icons.Outlined.Collections, !busy) { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     else Row(Modifier.fillMaxWidth().height(200.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             (pages.indices.toList() + listOf(-1)).forEach { i ->
                 val shape = RoundedCornerShape(10.dp)
                 if (i == -1) {
-                    Surface(onClick = { picker.launch(arrayOf("image/*")) }, enabled = !busy,
+                    Surface(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !busy,
                         modifier = Modifier.width(82.dp).height(105.dp), shape = shape,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally,
@@ -170,7 +171,7 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
     DocumentAction(
         busy = vm.generating || vm.importing,
-        action = { if (pages.isEmpty()) picker.launch(arrayOf("image/*")) else vm.generate() },
+        action = { if (pages.isEmpty()) picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else vm.generate() },
         hasPages = pages.isNotEmpty(),
     )
     }
