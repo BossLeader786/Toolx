@@ -185,7 +185,7 @@ private fun App(vm: Workspace) {
     SideEffect { previousTab = tab }
     val toolTransition = from > 2 || tab > 2
     val returning = from > 2 && (tab <= 2 || tab == vm.toolParent)
-    val back = { if (tab == 6 && vm.photo != null) vm.clearEditor() else vm.tab = if (tab > 3 && tab != 13) vm.toolParent else 0 }
+    val back = { if (tab == 5) vm.clearPdfWorkspace(); if (tab == 6 && vm.photo != null) vm.clearEditor() else vm.tab = if (tab > 3 && tab != 13) vm.toolParent else 0 }
     BackHandler(tab != 0, onBack = back)
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -219,7 +219,7 @@ private fun App(vm: Workspace) {
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                     ToolHeader(roots[root].let { if (root == 0) "Toolx" else it }, null, if (root == 0) ({ vm.tab = 1 }) else null, null)
                     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        val open: (Int) -> Unit = { route -> if (route > 3) vm.toolParent = root; if (route == 6) vm.clearEditor(); vm.tab = route }
+                        val open: (Int) -> Unit = { route -> if (route > 3) vm.toolParent = root; if (route == 5) vm.clearPdfWorkspace(); if (route == 6) vm.clearEditor(); vm.tab = route }
                         when (root) {
                             0 -> { PremiumHero { open(1) }; Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text("Explore Tools", fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)) }; ToolGrid(homeTools, 3, open, homeStyle = true) }
                             1 -> ToolCatalogue(false, open)
@@ -255,7 +255,7 @@ private fun App(vm: Workspace) {
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         val open: (Int) -> Unit = { route ->
                             if (route > 3) vm.toolParent = tab
-                            if (route == 6) vm.clearEditor()
+                            if (route == 5) vm.clearPdfWorkspace(); if (route == 6) vm.clearEditor()
                             vm.tab = route
                         }
                         when (tab) {
