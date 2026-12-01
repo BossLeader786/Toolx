@@ -61,7 +61,7 @@ val Blue = Color(0xff0757df)
 val Gold = Color(0xffffbc08)
 private val Cream = Color(0xfffff5f0)
 private val Ink = Color(0xff141413)
-val sizes = listOf("A4", "A5", "Letter", "Original")
+val sizes = listOf("Original", "A4", "A3", "Letter", "A5")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -332,7 +332,7 @@ private fun ToolHeader(title: String, back: (() -> Unit)?, search: (() -> Unit)?
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         if (back != null) IconButton(back) { Icon(Icons.Outlined.ArrowBack, "Back") }
         Text(buildAnnotatedString { if (title == "Toolx") { append("Tool"); withStyle(SpanStyle(color = Red)) { append("x") } } else append(title) }, modifier = Modifier.weight(1f),
-            fontSize = if (title == "Toolx") 36.sp else 25.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp)
+            fontSize = if (title == "Toolx") 36.sp else if (back != null) 20.sp else 25.sp, fontWeight = if (back != null) FontWeight.Bold else FontWeight.Black, letterSpacing = if (back != null) 0.sp else (-1).sp)
         if (search != null) IconButton(search) { Icon(Icons.Outlined.Search, "Search tools") }
         if (settings != null) IconButton(settings) { Icon(Icons.Outlined.Settings, "Open settings") }
     }
@@ -520,11 +520,11 @@ fun Settings(vm: Workspace, connect: () -> Unit) {
 
 @Composable
 fun PrimaryAction(label: String, enabled: Boolean = true, action: () -> Unit) {
-    Button(onClick = action, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+    Button(onClick = action, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+        shape = RoundedCornerShape(40.dp), contentPadding = PaddingValues(horizontal = 22.dp, vertical = 17.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Color.White)) {
-        Text(label, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.width(10.dp))
-        Icon(Icons.Outlined.ArrowForward, null)
+        Text(label, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Icon(if (label.startsWith("Save")) Icons.Outlined.FileDownload else Icons.Outlined.ArrowForward, null)
     }
 }
 
@@ -535,22 +535,42 @@ fun DocumentAction(busy: Boolean, action: () -> Unit, hasPages: Boolean) {
 
 @Composable
 fun FileSelectionArea(label: String, subtitle: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
-    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(156.dp),
-        shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
-            Icon(icon, null, Modifier.size(36.dp), tint = Red)
-            Text(label, fontWeight = FontWeight.Bold)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall)
-        }
+    Column(Modifier.fillMaxWidth().height(200.dp).clickable(enabled = enabled, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
+        Icon(icon, null, Modifier.size(45.dp), tint = Red)
+        Text(label, color = Red, fontSize = 16.sp)
+        Text(subtitle, color = Color(0xff81736e), fontSize = 12.sp)
     }
 }
 
 @Composable
 fun ConfigurationCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Color(0xfffcf8f5),
+        border = BorderStroke(1.dp, Color(0xffeee4de))) {
+        Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    }
+}
+
+@Composable
+fun ToolSegments(options: List<String>, selected: String, enabled: Boolean = true, choose: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xfff0e8e4)).padding(3.dp)) {
+        options.forEach { option ->
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                .background(if (option == selected) Color(0xffe6dcf6) else Color.Transparent)
+                .clickable(enabled = enabled) { choose(option) }.padding(vertical = 11.dp, horizontal = 2.dp),
+                contentAlignment = Alignment.Center) { FitLabel(option, 12) }
+        }
+    }
+}
+
+@Composable
+fun ToolInfo(message: String) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton({ open = true }, Modifier.size(28.dp)) {
+            Icon(Icons.Outlined.Info, "Information", Modifier.size(18.dp), tint = Color(0xff81736e))
+        }
+        DropdownMenu(open, { open = false }) { Text(message, Modifier.widthIn(max = 240.dp).padding(14.dp), fontSize = 12.sp) }
     }
 }
 
