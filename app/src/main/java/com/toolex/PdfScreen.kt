@@ -1,6 +1,7 @@
 package com.toolex
 
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
@@ -226,7 +227,21 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit) {
             }.getOrNull()
         }
     }
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    var resultOpen by remember(p) { mutableStateOf(true) }
+    if (!resultOpen) TextButton({ resultOpen = true }) { Text("View result") }
+    if (resultOpen) androidx.compose.ui.window.Dialog(
+        onDismissRequest = { resultOpen = false },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        var entered by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { entered = true }
+        val offset by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (entered) 0f else 1f,
+            animationSpec = androidx.compose.animation.core.tween(380), label = "Result push"
+        )
+        Surface(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * offset }, color = MaterialTheme.colorScheme.background) {
+    Column(Modifier.fillMaxSize().padding(22.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { TextButton({ resultOpen = false }) { Text("Back") }; Text("Success & Preview", style = MaterialTheme.typography.titleLarge) }
         bitmap?.let { Image(it.asImageBitmap(), "Output preview", Modifier.fillMaxWidth().height(200.dp), contentScale = ContentScale.Fit) }
         Text("✓ File created successfully", color = Red)
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
@@ -251,6 +266,9 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit) {
             save.launch(name.trim().ifEmpty { initial } + "." + p.ext)
         }
     }
+        }
+    }
+
     if (rename) AlertDialog(onDismissRequest = { rename = false }, title = { Text("Rename file") },
         text = { OutlinedTextField(name, { name = it }, singleLine = true, suffix = { Text("." + p.ext) }) },
         confirmButton = { TextButton({ rename = false }) { Text("Done") } })
