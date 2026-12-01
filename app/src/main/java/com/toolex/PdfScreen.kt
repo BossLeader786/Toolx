@@ -251,60 +251,10 @@ fun GentleWaveLoader() {
 
 @Composable
 fun PdfPreview(p: Product, count: Int, close: () -> Unit) {
-    var page by remember { mutableIntStateOf(0) }
-    val bm by
-        produceState<Bitmap?>(null, page, p) {
-            value =
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                            ParcelFileDescriptor.open(p.file, ParcelFileDescriptor.MODE_READ_ONLY)
-                                .use { fd ->
-                                    PdfRenderer(fd).use { renderer ->
-                                        renderer.openPage(page).use { pdfPage ->
-                                            val scale = 1000.0 / max(pdfPage.width, pdfPage.height)
-                                            Bitmap.createBitmap(
-                                                    max(1, (pdfPage.width * scale).toInt()),
-                                                    max(1, (pdfPage.height * scale).toInt()),
-                                                    Bitmap.Config.ARGB_8888,
-                                                )
-                                                .also {
-                                                    it.eraseColor(android.graphics.Color.WHITE)
-                                                    pdfPage.render(
-                                                        it,
-                                                        null,
-                                                        null,
-                                                        PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY,
-                                                    )
-                                                }
-                                        }
-                                    }
-                                }
-                        }
-                        .getOrNull()
-                }
-        }
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text("Page ${page+1} of $count") },
-        text = {
-            bm?.let {
-                Image(
-                    it.asImageBitmap(),
-                    "PDF page ${page+1}",
-                    Modifier.fillMaxWidth().heightIn(max = 420.dp),
-                )
-            }
-        },
-        confirmButton = { TextButton(close) { Text("Close") } },
-        dismissButton = {
-            Row {
-                IconButton({ page-- }, enabled = page > 0) {
-                    Icon(Icons.Outlined.ArrowBack, "Previous page")
-                }
-                IconButton({ page++ }, enabled = page < count - 1) {
-                    Icon(Icons.Outlined.ArrowForward, "Next page")
-                }
-            }
-        },
-    )
+    val context = LocalContext.current
+    LaunchedEffect(p) {
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", p.file)
+        context.startActivity(Intent(context, PdfViewerActivity::class.java).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        close()
+    }
 }
