@@ -198,7 +198,7 @@ class PdfViewerActivity : ComponentActivity() {
             if (searching && query.isNotBlank()) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(when { searchBusy -> "Searching…"; searchError -> "Search unavailable"; matches.isEmpty() -> "No searchable matches"; else -> "${matchIndex+1} / ${matches.size} matches" }, Modifier.weight(1f), fontSize = 12.sp)
                 IconButton({ matchIndex = (matchIndex-1).coerceAtLeast(0); jump++ }, enabled = matchIndex > 0) { Icon(Icons.Outlined.KeyboardArrowUp, "Previous match") }
-                IconButton({ matchIndex++; scope.launch { list.scrollToItem(matches[matchIndex]) } }, enabled = matchIndex < matches.lastIndex) { Icon(Icons.Outlined.KeyboardArrowDown, "Next match") }
+                IconButton({ matchIndex++; jump++ }, enabled = matchIndex < matches.lastIndex) { Icon(Icons.Outlined.KeyboardArrowDown, "Next match") }
             }
             if (notice.isNotEmpty()) Text(notice, Modifier.padding(8.dp), fontSize = 12.sp)
             if (locked) {
