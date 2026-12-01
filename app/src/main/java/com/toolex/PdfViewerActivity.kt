@@ -33,6 +33,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import com.tom_roush.pdfbox.text.PDFTextStripper
+import com.tom_roush.pdfbox.text.TextPosition
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.gestures.scrollBy
+import kotlinx.coroutines.flow.collectLatest
+import kotlin.math.roundToInt
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,11 +69,13 @@ class PdfViewerActivity : ComponentActivity() {
     private fun Viewer(uri: Uri) {
         var file by remember { mutableStateOf<File?>(null) }
         var count by remember { mutableIntStateOf(0) }
+        var ratios by remember { mutableStateOf<List<Float>>(emptyList()) }
+        var jump by remember { mutableIntStateOf(0) }
         var error by remember { mutableStateOf("") }
         var name by remember { mutableStateOf("PDF document") }
         var searching by remember { mutableStateOf(false) }
         var query by remember { mutableStateOf("") }
-        var matches by remember { mutableStateOf<List<Int>>(emptyList()) }
+        var matches by remember { mutableStateOf<List<ViewerMatch>>(emptyList()) }
         var matchIndex by remember { mutableIntStateOf(0) }
         var searchBusy by remember { mutableStateOf(false) }
         var searchError by remember { mutableStateOf(false) }
@@ -110,9 +119,10 @@ class PdfViewerActivity : ComponentActivity() {
                                 } finally { unlocked.delete() }
                             }
                         }
-                        val pages = PdfRenderer(ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)).use { it.pageCount }
+                        val dimensions = PdfRenderer(ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer -> (0 until renderer.pageCount).map { index -> renderer.openPage(index).use { it.height.toFloat() / it.width } } }
+                        val pages = dimensions.size
                         val title = runCatching { contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull()
-                        withContext(Dispatchers.Main) { file = f; count = pages; name = title ?: "PDF document" }
+                        withContext(Dispatchers.Main) { file = f; ratios = dimensions; count = pages; name = title ?: "PDF document" }
                     } catch (e: Exception) { f.delete(); throw e }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -132,16 +142,14 @@ class PdfViewerActivity : ComponentActivity() {
                 delay(300)
                 matches = withContext(Dispatchers.IO) {
                     com.tom_roush.pdfbox.pdmodel.PDDocument.load(source, com.tom_roush.pdfbox.io.MemoryUsageSetting.setupTempFileOnly()).use { document ->
-                        val stripper = PDFTextStripper()
-                        (1..document.numberOfPages).filter { page ->
+                        val stripper = ViewerTextSearch(term)
+                        (1..document.numberOfPages).flatMap { page ->
                             kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                            stripper.startPage = page
-                            stripper.endPage = page
-                            stripper.getText(document).contains(term, ignoreCase = true)
-                        }.map { it - 1 }
+                            stripper.find(document, page)
+                        }
                     }
                 }
-                matches.firstOrNull()?.let { list.scrollToItem(it) }
+                if (matches.isNotEmpty()) jump++
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { searchError = true }
             finally { searchBusy = false }
@@ -171,12 +179,9 @@ class PdfViewerActivity : ComponentActivity() {
                         DropdownMenuItem(text = { Text("Open with…") }, leadingIcon = { Icon(Icons.Outlined.OpenInNew, null) }, onClick = {
                             menu = false
                             val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            val others = packageManager.queryIntentActivities(view, 0).filter { it.activityInfo.packageName != packageName }
-                            if (others.isEmpty()) notice = "No other PDF app available"
-                            else {
-                                val intents = others.map { Intent(view).setClassName(it.activityInfo.packageName, it.activityInfo.name) }
-                                runCatching { startActivity(Intent.createChooser(intents.first(), "Open with…").putExtra(Intent.EXTRA_INITIAL_INTENTS, intents.drop(1).toTypedArray())) }.onFailure { notice = "Unable to open PDF" }
-                            }
+                            val chooser = Intent.createChooser(view, "Open with…")
+                            if (android.os.Build.VERSION.SDK_INT >= 24) chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(android.content.ComponentName(this@PdfViewerActivity, PdfViewerActivity::class.java)))
+                            runCatching { startActivity(chooser) }.onFailure { notice = "No other PDF app available" }
                         })
                         DropdownMenuItem(text = { Text("Download") }, leadingIcon = { Icon(Icons.Outlined.FileDownload, null) }, onClick = { menu = false; download.launch(name) })
                         DropdownMenuItem(text = { Text("Print") }, leadingIcon = { Icon(Icons.Outlined.Print, null) }, enabled = file != null, onClick = {
@@ -191,8 +196,8 @@ class PdfViewerActivity : ComponentActivity() {
                 }
             }
             if (searching && query.isNotBlank()) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(when { searchBusy -> "Searching…"; searchError -> "Search unavailable"; matches.isEmpty() -> "No searchable matches"; else -> "${matchIndex+1} / ${matches.size} matching pages" }, Modifier.weight(1f), fontSize = 12.sp)
-                IconButton({ matchIndex = (matchIndex-1).coerceAtLeast(0); scope.launch { list.scrollToItem(matches[matchIndex]) } }, enabled = matchIndex > 0) { Icon(Icons.Outlined.KeyboardArrowUp, "Previous match") }
+                Text(when { searchBusy -> "Searching…"; searchError -> "Search unavailable"; matches.isEmpty() -> "No searchable matches"; else -> "${matchIndex+1} / ${matches.size} matches" }, Modifier.weight(1f), fontSize = 12.sp)
+                IconButton({ matchIndex = (matchIndex-1).coerceAtLeast(0); jump++ }, enabled = matchIndex > 0) { Icon(Icons.Outlined.KeyboardArrowUp, "Previous match") }
                 IconButton({ matchIndex++; scope.launch { list.scrollToItem(matches[matchIndex]) } }, enabled = matchIndex < matches.lastIndex) { Icon(Icons.Outlined.KeyboardArrowDown, "Next match") }
             }
             if (notice.isNotEmpty()) Text(notice, Modifier.padding(8.dp), fontSize = 12.sp)
@@ -213,11 +218,27 @@ class PdfViewerActivity : ComponentActivity() {
                     val viewport = maxWidth
                     val railHeight = (maxHeight - 70.dp).coerceAtLeast(0.dp)
                     val density = LocalDensity.current
+                    val heights = remember(ratios, viewport, zoom, density) { with(density) { ratios.map { (viewport * .96f * zoom * it).toPx() + 6.dp.toPx() } } }
+                    val offsets = remember(heights) { FloatArray(heights.size + 1).also { a -> heights.forEachIndexed { i, h -> a[i+1] = a[i] + h } } }
+                    val total = (offsets.last() - with(density) { maxHeight.toPx() }).coerceAtLeast(1f)
+                    var dragPosition by remember { mutableFloatStateOf(0f) }
                     var dragging by remember { mutableStateOf(false) }
                     var sliderVisible by remember { mutableStateOf(false) }
                     LaunchedEffect(list.isScrollInProgress, dragging) {
                         if (list.isScrollInProgress || dragging) sliderVisible = true
                         else { delay(1500); sliderVisible = false }
+                    }
+                    LaunchedEffect(jump, matches) {
+                        val hit = matches.getOrNull(matchIndex) ?: return@LaunchedEffect
+                        val height = heights.getOrNull(hit.page) ?: return@LaunchedEffect
+                        list.scrollToItem(hit.page, (hit.top * height - with(density) { maxHeight.toPx() } * .35f).roundToInt().coerceAtLeast(0))
+                    }
+                    LaunchedEffect(dragging, total) {
+                        if (dragging) snapshotFlow { dragPosition }.collectLatest { fraction ->
+                            val position = fraction * total
+                            val index = offsets.binarySearch(position).let { if (it >= 0) it else -it-2 }.coerceIn(0, count-1)
+                            list.scrollToItem(index, (position-offsets[index]).roundToInt().coerceAtLeast(0))
+                        }
                     }
                     LazyColumn(
                         state = list,
@@ -245,30 +266,28 @@ class PdfViewerActivity : ComponentActivity() {
                         contentPadding = PaddingValues(vertical = 4.dp)
                     ) {
                         items(count) { index ->
-                            ViewerPage(file!!, index, viewport * .96f * zoom, pan) {
+                            ViewerPage(file!!, index, viewport * .96f * zoom, pan, ratios.getOrElse(index) { 1.414f }, matches.filter { it.page == index }, matches.getOrNull(matchIndex)) {
                                 zoom = if (zoom > 1f) 1f else 2.5f
                                 pan = 0f
                             }
                         }
                     }
                     if (sliderVisible && count > 1) {
-                        val fraction = if (!list.canScrollForward) 1f else list.firstVisibleItemIndex.toFloat() / (count - 1)
+                        val fraction = if (dragging) dragPosition else if (!list.canScrollForward) 1f else ((offsets[list.firstVisibleItemIndex] + list.firstVisibleItemScrollOffset) / total).coerceIn(0f, 1f)
                         Row(Modifier.align(Alignment.TopEnd).offset(y = railHeight * fraction + 6.dp).padding(end = 5.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Surface(shape = RoundedCornerShape(20.dp), color = Color(0xff4d4947)) {
                                 Text("${list.firstVisibleItemIndex + 1} / $count", Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = Color.White, fontSize = 12.sp)
                             }
-                            var dragPosition by remember { mutableFloatStateOf(0f) }
-                            Surface(Modifier.size(28.dp, 58.dp).pointerInput(count, railHeight) {
+                            Surface(Modifier.size(28.dp, 58.dp).pointerInput(count, railHeight, total) {
                                 val travel = with(density) { railHeight.toPx() }.coerceAtLeast(1f)
                                 detectDragGestures(onDragStart = {
                                     dragging = true
-                                    dragPosition = list.firstVisibleItemIndex.toFloat() / (count-1)
+                                    dragPosition = ((offsets[list.firstVisibleItemIndex] + list.firstVisibleItemScrollOffset) / total).coerceIn(0f,1f)
                                 }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { change, amount ->
                                     change.consume()
                                     dragPosition = (dragPosition + amount.y / travel).coerceIn(0f,1f)
-                                    val target = (dragPosition * (count-1)).toInt()
-                                    scope.launch { list.scrollToItem(target) }
+
                                 }
                             }, shape = RoundedCornerShape(18.dp), color = Color(0xff4d4947)) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -285,7 +304,7 @@ class PdfViewerActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ViewerPage(file: File, index: Int, pageWidth: androidx.compose.ui.unit.Dp, pan: Float, doubleTap: () -> Unit) {
+private fun ViewerPage(file: File, index: Int, pageWidth: androidx.compose.ui.unit.Dp, pan: Float, ratio: Float, hits: List<ViewerMatch>, active: ViewerMatch?, doubleTap: () -> Unit) {
     val bitmap by produceState<Bitmap?>(null, file, index) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -305,9 +324,17 @@ private fun ViewerPage(file: File, index: Int, pageWidth: androidx.compose.ui.un
         Box(Modifier.fillMaxWidth().height(pageWidth * (image.height.toFloat() / image.width)), contentAlignment = Alignment.Center) {
             Image(image.asImageBitmap(), "Page ${index + 1}",
                 Modifier.requiredWidth(pageWidth).fillMaxHeight().graphicsLayer { translationX = pan }
+                    .drawWithContent {
+                        drawContent()
+                        hits.forEach { hit -> hit.boxes.forEach { box ->
+                            drawRect(if (hit == active) Color(0x99ff9800) else Color(0x77ffeb00),
+                                topLeft = Offset(box.left * size.width, box.top * size.height),
+                                size = Size((box.right-box.left)*size.width, (box.bottom-box.top)*size.height))
+                        } }
+                    }
                     .pointerInput(doubleTap) { detectTapGestures(onDoubleTap = { doubleTap() }) })
         }
-    } ?: Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) { Text("Page ${index + 1}") }
+    } ?: Box(Modifier.fillMaxWidth().height(pageWidth * ratio), contentAlignment = Alignment.Center) { Text("Page ${index + 1}") }
 }
 
 private fun Modifier.clipToBoundsCompat() = this.graphicsLayer { clip = true }
@@ -323,5 +350,39 @@ private class ViewerPrintAdapter(private val source: File, private val title: St
             source.inputStream().use { input -> java.io.FileOutputStream(requireNotNull(destination).fileDescriptor).use { input.copyTo(it) } }
             callback.onWriteFinished(arrayOf(android.print.PageRange.ALL_PAGES))
         } catch (e: Exception) { callback.onWriteFailed("Unable to print PDF") }
+    }
+}
+
+private data class ViewerTextBox(val left: Float, val top: Float, val right: Float, val bottom: Float)
+private data class ViewerMatch(val page: Int, val boxes: List<ViewerTextBox>) {
+    val top: Float get() = boxes.first().top
+}
+private class ViewerTextSearch(private val term: String) : PDFTextStripper() {
+    private val found = mutableListOf<ViewerMatch>()
+    private var index = 0
+    init { sortByPosition = true }
+    fun find(document: com.tom_roush.pdfbox.pdmodel.PDDocument, page: Int): List<ViewerMatch> {
+        found.clear()
+        index = page - 1
+        startPage = page
+        endPage = page
+        getText(document)
+        return found.toList()
+    }
+    override fun writeString(text: String, textPositions: MutableList<TextPosition>) {
+        val chars = StringBuilder()
+        val positions = mutableListOf<TextPosition>()
+        textPositions.forEach { p -> p.unicode.forEach { c -> chars.append(c); positions.add(p) } }
+        var start = chars.toString().indexOf(term, ignoreCase = true)
+        while (start >= 0) {
+            val boxes = positions.subList(start, start + term.length).distinct().map { p ->
+                val w = p.pageWidth.coerceAtLeast(1f)
+                val h = p.pageHeight.coerceAtLeast(1f)
+                ViewerTextBox((p.xDirAdj/w).coerceIn(0f,1f), ((p.yDirAdj-p.heightDir)/h).coerceIn(0f,1f),
+                    ((p.xDirAdj+p.widthDirAdj)/w).coerceIn(0f,1f), ((p.yDirAdj+1f)/h).coerceIn(0f,1f))
+            }
+            if (boxes.isNotEmpty()) found.add(ViewerMatch(index, boxes))
+            start = chars.toString().indexOf(term, start + term.length, ignoreCase = true)
+        }
     }
 }
