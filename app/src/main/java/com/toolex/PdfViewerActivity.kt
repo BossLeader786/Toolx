@@ -245,11 +245,12 @@ class PdfViewerActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize().background(Color(0xffe8e7e5)).pointerInput(Unit) {
                             awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false)
+                                val initialZoom = zoom
                                 do {
                                     val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                                     if (event.changes.count { it.pressed } > 1) {
                                         val factor = event.calculateZoom()
-                                        zoom = (zoom * factor).coerceIn(.35f, 5f)
+                                        zoom = (zoom * factor).coerceIn(maxOf(.55f, initialZoom * .78f).coerceAtMost(zoom), 3f)
                                         pan = (pan + event.calculatePan().x).coerceIn(-size.width * (zoom - 1f).coerceAtLeast(0f)/2, size.width * (zoom - 1f).coerceAtLeast(0f)/2)
                                         event.changes.forEach { it.consume() }
                                     } else if (zoom > 1f) {
@@ -267,7 +268,7 @@ class PdfViewerActivity : ComponentActivity() {
                     ) {
                         items(count) { index ->
                             ViewerPage(file!!, index, viewport * .96f * zoom, pan, ratios.getOrElse(index) { 1.414f }, matches.filter { it.page == index }, matches.getOrNull(matchIndex)) {
-                                zoom = if (zoom > 1f) 1f else 2.5f
+                                zoom = if (kotlin.math.abs(zoom - 1f) > .02f) 1f else 2f
                                 pan = 0f
                             }
                         }
@@ -305,12 +306,16 @@ class PdfViewerActivity : ComponentActivity() {
 
 @Composable
 private fun ViewerPage(file: File, index: Int, pageWidth: androidx.compose.ui.unit.Dp, pan: Float, ratio: Float, hits: List<ViewerMatch>, active: ViewerMatch?, doubleTap: () -> Unit) {
-    val bitmap by produceState<Bitmap?>(null, file, index) {
+    val density = LocalDensity.current
+    val requestedWidth = with(density) { pageWidth.toPx() }.toInt().coerceAtLeast(1)
+    val renderWidth = ((requestedWidth + 255) / 256) * 256
+    val bitmap by produceState<Bitmap?>(null, file, index, renderWidth) {
+        delay(100)
         value = withContext(Dispatchers.IO) {
             runCatching {
                 PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
                     renderer.openPage(index).use { page ->
-                        val scale = 1600f / maxOf(page.width, page.height)
+                        val scale = minOf(renderWidth.toFloat() / page.width, kotlin.math.sqrt(16_000_000.0 / (page.width.toDouble() * page.height)).toFloat(), 8192f / maxOf(page.width, page.height))
                         Bitmap.createBitmap(maxOf(1, (page.width * scale).toInt()), maxOf(1, (page.height * scale).toInt()), Bitmap.Config.ARGB_8888).also {
                             it.eraseColor(android.graphics.Color.WHITE)
                             page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
