@@ -180,73 +180,38 @@ class PdfViewerActivity : ComponentActivity() {
         LaunchedEffect(searching) { if (searching) focus.requestFocus() }
         LaunchedEffect(notice) { if (notice.isNotEmpty()) { delay(2500); notice = "" } }
         DisposableEffect(file) { val current = file; onDispose { current?.delete() } }
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            AnimatedVisibility(visible = headerVisible || searching || menu || file == null,
-                enter = expandVertically(animationSpec = tween(220), expandFrom = Alignment.Top) + fadeIn(tween(160)),
-                exit = shrinkVertically(animationSpec = tween(220), shrinkTowards = Alignment.Top) + fadeOut(tween(140))) {
-            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ if (searching) { searching = false; query = "" } else finish() }) { Icon(Icons.Outlined.ArrowBack, "Back") }
-                if (searching) {
-                    Row(Modifier.weight(1f).height(36.dp).background(Color(0xfff0e8e4), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.foundation.text.BasicTextField(query, { query = it }, Modifier.weight(1f).focusRequester(focus),
-                            singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xff141413), fontSize = 13.sp),
-                            cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xff141413)),
-                            decorationBox = { inner ->
-                                Box(contentAlignment = Alignment.CenterStart) {
-                                    if (query.isEmpty()) Text("Search in PDF", fontSize = 13.sp, color = Color(0xff81736e), maxLines = 1)
-                                    inner()
-                                }
-                            })
-                        if (query.isNotBlank()) {
-                            Spacer(Modifier.width(4.dp))
-                            Text(when { searchBusy -> "…"; searchError -> "Error"; matches.isEmpty() -> "0/0"; else -> "${matchIndex+1}/${matches.size}" },
-                                fontSize = 11.sp, color = Color(0xff81736e), maxLines = 1)
-                        }
-                    }
-                    IconButton({ matchIndex = (matchIndex-1).coerceAtLeast(0); jump++ }, Modifier.size(36.dp), enabled = !searchBusy && matchIndex > 0) { Icon(Icons.Outlined.KeyboardArrowUp, "Previous match") }
-                    IconButton({ matchIndex++; jump++ }, Modifier.size(36.dp), enabled = !searchBusy && matchIndex < matches.lastIndex) { Icon(Icons.Outlined.KeyboardArrowDown, "Next match") }
-                    IconButton({ searching = false; query = "" }, Modifier.size(36.dp)) { Icon(Icons.Outlined.Close, "Close search") }
-                } else {
-                    Spacer(Modifier.weight(1f))
-                    IconButton({ searching = true }, enabled = file != null) { Icon(Icons.Outlined.Search, "Search") }
-                Box {
-                    IconButton({ menu = true }) { Icon(Icons.Outlined.MoreVert, "More options") }
-                    DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem(text = { Text("Share") }, leadingIcon = { Icon(Icons.Outlined.Share, null) }, onClick = {
-                            menu = false
-                            runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share PDF")) }.onFailure { notice = "Unable to share PDF" }
-                        })
-                        DropdownMenuItem(text = { Text("Open with…") }, leadingIcon = { Icon(Icons.Outlined.OpenInNew, null) }, onClick = {
-                            menu = false
-                            val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            val chooser = Intent.createChooser(view, "Open with…")
-                            if (android.os.Build.VERSION.SDK_INT >= 24) chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(android.content.ComponentName(this@PdfViewerActivity, PdfViewerActivity::class.java)))
-                            runCatching { startActivity(chooser) }.onFailure { notice = "No other PDF app available" }
-                        })
-                        DropdownMenuItem(text = { Text("Download") }, leadingIcon = { Icon(Icons.Outlined.FileDownload, null) }, onClick = { menu = false; download.launch(name) })
-                        DropdownMenuItem(text = { Text("Print") }, leadingIcon = { Icon(Icons.Outlined.Print, null) }, enabled = file != null, onClick = {
-                            menu = false
-                            val source = file
-                            if (source != null) {
-                                val manager = getSystemService(android.content.Context.PRINT_SERVICE) as android.print.PrintManager
-                                manager.print(name, ViewerPrintAdapter(source, name), null)
-                            }
-                        })
-                    }
-                }
-                }
-            }
-            }
+        Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Column(Modifier.fillMaxSize()) {
             if (notice.isNotEmpty()) Text(notice, Modifier.padding(8.dp), fontSize = 12.sp)
             if (locked) {
-                AlertDialog(onDismissRequest = { finish() }, title = { Text("Password protected PDF") },
-                    text = { Column { Text(if (attempt == 0) "Enter the document password." else "Incorrect password. Try again.")
-                        OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true,
-                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                var revealPassword by remember { mutableStateOf(false) }
+                var passwordEdited by remember(attempt) { mutableStateOf(false) }
+                val invalid = attempt > 0 && !passwordEdited
+                val red = Color(0xffed342a)
+                AlertDialog(
+                    onDismissRequest = { finish() },
+                    containerColor = Color(0xfffff5f0),
+                    shape = RoundedCornerShape(20.dp),
+                    title = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Outlined.Lock, null, tint = Color(0xff141413))
+                        Text("Protected PDF", fontSize = 20.sp, color = Color(0xff141413))
                     } },
-                    confirmButton = { TextButton({ submitted = password; password = ""; attempt++ }) { Text("Open") } },
-                    dismissButton = { TextButton({ finish() }) { Text("Cancel") } })
+                    text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Enter password to open this PDF.", color = Color(0xff81736e), fontSize = 14.sp)
+                        OutlinedTextField(password, { password = it; passwordEdited = true },
+                            modifier = Modifier.fillMaxWidth(), placeholder = { Text("Password") }, singleLine = true,
+                            shape = RoundedCornerShape(10.dp), isError = invalid,
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = red, unfocusedBorderColor = Color(0xffd8cdc7), errorBorderColor = red),
+                            visualTransformation = if (revealPassword) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            trailingIcon = { IconButton({ revealPassword = !revealPassword }) {
+                                Icon(if (revealPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (revealPassword) "Hide password" else "Show password")
+                            } })
+                        if (invalid) Text("Incorrect password. Try again.", color = red, fontSize = 12.sp)
+                    } },
+                    confirmButton = { Button({ submitted = password; password = ""; attempt++ }, enabled = password.isNotEmpty(),
+                        colors = ButtonDefaults.buttonColors(containerColor = red, contentColor = Color.White),
+                        shape = RoundedCornerShape(24.dp)) { Text("Open") } },
+                    dismissButton = { TextButton({ finish() }) { Text("Cancel", color = Color(0xff81736e)) } })
             } else if (error.isNotEmpty()) Text(error, Modifier.padding(20.dp))
             else if (file == null) GentleWaveLoader()
             else {
@@ -302,7 +267,7 @@ class PdfViewerActivity : ComponentActivity() {
                             }
                         },
                         verticalArrangement = Arrangement.spacedBy(6.dp),
-                        contentPadding = PaddingValues(vertical = 4.dp)
+                        contentPadding = PaddingValues(top = 60.dp, bottom = 4.dp)
                     ) {
                         items(count) { index ->
                             ViewerPage(file!!, index, viewport * .96f * zoom, pan, ratios.getOrElse(index) { 1.414f }, matches.filter { it.page == index }, matches.getOrNull(matchIndex), singleTap = { if (!searching && !menu) headerVisible = !headerVisible }) {
@@ -339,6 +304,65 @@ class PdfViewerActivity : ComponentActivity() {
                 }
             }
         }
+            AnimatedVisibility(modifier = Modifier.align(Alignment.TopCenter), visible = headerVisible || searching || menu || file == null,
+                enter = androidx.compose.animation.slideInVertically(tween(180)) { -it } + fadeIn(tween(120)),
+                exit = androidx.compose.animation.slideOutVertically(tween(180)) { -it } + fadeOut(tween(120))) {
+            Row(Modifier.fillMaxWidth().height(56.dp).background(Color(0xfffff5f0)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ if (searching) { searching = false; query = "" } else finish() }) { Icon(Icons.Outlined.ArrowBack, "Back") }
+                if (searching) {
+                    Row(Modifier.weight(1f).height(36.dp).background(Color(0xfff0e8e4), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.foundation.text.BasicTextField(query, { query = it }, Modifier.weight(1f).focusRequester(focus),
+                            singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xff141413), fontSize = 13.sp),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xff141413)),
+                            decorationBox = { inner ->
+                                Box(contentAlignment = Alignment.CenterStart) {
+                                    if (query.isEmpty()) Text("Search in PDF", fontSize = 13.sp, color = Color(0xff81736e), maxLines = 1)
+                                    inner()
+                                }
+                            })
+                        if (query.isNotBlank()) {
+                            Spacer(Modifier.width(4.dp))
+                            Text(when { searchBusy -> "…"; searchError -> "Error"; matches.isEmpty() -> "0/0"; else -> "${matchIndex+1}/${matches.size}" },
+                                fontSize = 11.sp, color = Color(0xff81736e), maxLines = 1)
+                        }
+                    }
+                    IconButton({ matchIndex = (matchIndex-1).coerceAtLeast(0); jump++ }, Modifier.size(36.dp), enabled = !searchBusy && matchIndex > 0) { Icon(Icons.Outlined.KeyboardArrowUp, "Previous match") }
+                    IconButton({ matchIndex++; jump++ }, Modifier.size(36.dp), enabled = !searchBusy && matchIndex < matches.lastIndex) { Icon(Icons.Outlined.KeyboardArrowDown, "Next match") }
+                    IconButton({ searching = false; query = "" }, Modifier.size(36.dp)) { Icon(Icons.Outlined.Close, "Close search") }
+                } else {
+                    Spacer(Modifier.weight(1f))
+                    IconButton({ searching = true }, enabled = file != null) { Icon(Icons.Outlined.Search, "Search") }
+                Box {
+                    IconButton({ menu = true }) { Icon(Icons.Outlined.MoreVert, "More options") }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem(text = { Text("Share") }, leadingIcon = { Icon(Icons.Outlined.Share, null) }, onClick = {
+                            menu = false
+                            runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share PDF")) }.onFailure { notice = "Unable to share PDF" }
+                        })
+                        DropdownMenuItem(text = { Text("Open with…") }, leadingIcon = { Icon(Icons.Outlined.OpenInNew, null) }, onClick = {
+                            menu = false
+                            val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            val chooser = Intent.createChooser(view, "Open with…")
+                            if (android.os.Build.VERSION.SDK_INT >= 24) chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(android.content.ComponentName(this@PdfViewerActivity, PdfViewerActivity::class.java)))
+                            runCatching { startActivity(chooser) }.onFailure { notice = "No other PDF app available" }
+                        })
+                        DropdownMenuItem(text = { Text("Download") }, leadingIcon = { Icon(Icons.Outlined.FileDownload, null) }, onClick = { menu = false; download.launch(name) })
+                        DropdownMenuItem(text = { Text("Print") }, leadingIcon = { Icon(Icons.Outlined.Print, null) }, enabled = file != null, onClick = {
+                            menu = false
+                            val source = file
+                            if (source != null) {
+                                val manager = getSystemService(android.content.Context.PRINT_SERVICE) as android.print.PrintManager
+                                manager.print(name, ViewerPrintAdapter(source, name), null)
+                            }
+                        })
+                    }
+                }
+                }
+            }
+            }
+        }
+
     }
 }
 
