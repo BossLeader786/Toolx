@@ -1,5 +1,6 @@
 package com.toolex
 
+import androidx.compose.animation.core.animateFloat
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
@@ -157,7 +158,7 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
         }
     }
     }
-    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (busy) GentleWaveLoader()
     if (vm.pdfStatus.isNotEmpty()) Text(vm.pdfStatus)
     vm.pdf?.let { product ->
         Text(
@@ -228,6 +229,23 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit) {
     }
     TextButton({ if (vm.connected) vm.save(p, name) else connect() }, enabled = !vm.saving) {
         Text(if (vm.connected) "Save to export folder" else "Connect export folder")
+    }
+}
+
+@Composable
+fun GentleWaveLoader() {
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "Gentle wave")
+    val phase by transition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(1250, easing = androidx.compose.animation.core.LinearEasing)
+        ), label = "Wave phase"
+    )
+    Row(Modifier.fillMaxWidth().height(85.dp), horizontalArrangement = Arrangement.spacedBy(17.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        listOf(Color(0xffe82340), Color(0xffe5ac52), Color(0xff17477f)).forEachIndexed { index, color ->
+            val offset = (5.0 * kotlin.math.cos(2.0 * Math.PI * (phase + index * .128))).toFloat()
+            Box(Modifier.offset(y = offset.dp).size(28.dp).background(color, androidx.compose.foundation.shape.CircleShape))
+        }
     }
 }
 
