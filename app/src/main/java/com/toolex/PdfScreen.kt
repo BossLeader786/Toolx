@@ -205,28 +205,60 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit) {
             }
         }
     }
-    OutlinedTextField(
-        name,
-        { name = it },
-        Modifier.fillMaxWidth(),
-        label = { Text("File name") },
-        suffix = { Text(".${p.ext}") },
-        singleLine = true,
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button({ vm.keepForViewer(p); save.launch(name.trim().ifEmpty { initial } + "." + p.ext) }) { Text("Save") }
-        OutlinedButton({
-            try {
-                val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", p.file)
-                val intent = Intent(Intent.ACTION_SEND).setType(p.mime)
-                    .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                vm.keepForViewer(p)
-                context.startActivity(Intent.createChooser(intent, "Share file"))
-            } catch (e: Exception) {
-                vm.notice = "No compatible sharing app is available."
-            }
-        }) { Text("Share") }
+    var rename by remember { mutableStateOf(false) }
+    var preview by remember { mutableStateOf(false) }
+    val bitmap by produceState<Bitmap?>(null, p) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                if (p.mime == "application/pdf") {
+                    PdfRenderer(ParcelFileDescriptor.open(p.file, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
+                        renderer.openPage(0).use { page ->
+                            val scale = 700f / maxOf(page.width, page.height)
+                            Bitmap.createBitmap(maxOf(1,(page.width*scale).toInt()),maxOf(1,(page.height*scale).toInt()),Bitmap.Config.ARGB_8888).also {
+                                it.eraseColor(android.graphics.Color.WHITE)
+                                page.render(it,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            }
+                        }
+                    }
+                } else if (p.mime.startsWith("image/")) {
+                    android.graphics.BitmapFactory.decodeFile(p.file.absolutePath, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 })
+                } else null
+            }.getOrNull()
+        }
     }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        bitmap?.let { Image(it.asImageBitmap(), "Output preview", Modifier.fillMaxWidth().height(200.dp), contentScale = ContentScale.Fit) }
+        Text("✓ File created successfully", color = Red)
+        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text(name + "." + p.ext, style = MaterialTheme.typography.titleMedium)
+                Text(bytes(p.file.length()), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            TextButton({ vm.keepForViewer(p); preview = true }, enabled = p.mime == "application/pdf" || bitmap != null) { Text("Preview") }
+            TextButton({
+                try {
+                    val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", p.file)
+                    vm.keepForViewer(p)
+                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(p.mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share file"))
+                } catch (e: Exception) { vm.notice = "No compatible sharing app is available." }
+            }) { Text("Share") }
+            TextButton({ rename = true }) { Text("Rename") }
+        }
+        PrimaryAction(if (p.mime == "application/pdf") "Save PDF" else "Save file", true) {
+            vm.keepForViewer(p)
+            save.launch(name.trim().ifEmpty { initial } + "." + p.ext)
+        }
+    }
+    if (rename) AlertDialog(onDismissRequest = { rename = false }, title = { Text("Rename file") },
+        text = { OutlinedTextField(name, { name = it }, singleLine = true, suffix = { Text("." + p.ext) }) },
+        confirmButton = { TextButton({ rename = false }) { Text("Done") } })
+    if (preview) {
+        if (p.mime == "application/pdf") PdfPreview(p, 0) { preview = false }
+        else AlertDialog(onDismissRequest = { preview = false }, text = { bitmap?.let { Image(it.asImageBitmap(), "Preview", Modifier.fillMaxWidth()) } }, confirmButton = { TextButton({ preview = false }) { Text("Close") } })
+    }
+
     TextButton({ if (vm.connected) vm.save(p, name) else connect() }, enabled = !vm.saving) {
         Text(if (vm.connected) "Save to export folder" else "Connect export folder")
     }
