@@ -120,7 +120,7 @@ fun ImageUtility(vm: Workspace, resize: Boolean, connect: () -> Unit) {
             Export(vm, it, source.name.substringBeforeLast('.') + if (resize) "_resized" else "_converted", connect)
         }
     }
-    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (busy) GentleWaveLoader()
     if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
