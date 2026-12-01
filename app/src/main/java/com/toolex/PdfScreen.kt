@@ -183,6 +183,7 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit, titl
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val mime = p.mime
+    val displayName = name.trim().ifEmpty { initial }.removeSuffix("." + p.ext) + "." + p.ext
     val save = androidx.activity.compose.rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(mime)
     ) { uri ->
@@ -238,7 +239,7 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit, titl
             animationSpec = androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.CubicBezierEasing(.2f,.8f,.2f,1f)), label = "Result push"
         )
         Surface(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * offset }, color = Color(0xfffff5f0)) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             IconButton({ resultOpen = false }, Modifier.size(24.dp)) { Icon(Icons.Outlined.ArrowBack, "Back") }
             Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -265,7 +266,7 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit, titl
                 Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
                     Icon(if (p.mime == "application/pdf") Icons.Outlined.PictureAsPdf else Icons.Outlined.Description, null, Modifier.size(36.dp), tint = Red)
                     Column(Modifier.weight(1f)) {
-                        Text(name + "." + p.ext, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(displayName, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         Text((if (pageCount > 0) "$pageCount pages · " else "") + android.text.format.Formatter.formatFileSize(context, p.file.length()), fontSize = 12.sp, color = Color(0xff81736e))
                     }
                 }
@@ -274,7 +275,7 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit, titl
                 ResultAction("Preview", Icons.Outlined.Visibility, p.mime == "application/pdf" || bitmap != null) { vm.keepForViewer(p); preview = true }
                 ResultAction("Share", Icons.Outlined.Share) {
                     try {
-                        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", p.file)
+                        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", p.file, displayName)
                         vm.keepForViewer(p)
                         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(p.mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share file"))
                     } catch (e: Exception) { vm.notice = "No compatible sharing app is available." }
@@ -282,10 +283,10 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit, titl
                 ResultAction("Rename", Icons.Outlined.Edit) { rename = true }
             }
         }
-        Box(Modifier.padding(top = 12.dp, bottom = 20.dp)) {
+        Box(Modifier.padding(top = 12.dp, bottom = 36.dp)) {
             PrimaryAction(if (p.mime == "application/pdf") "Save PDF" else "Save file") {
                 vm.keepForViewer(p)
-                save.launch(name.trim().ifEmpty { initial } + "." + p.ext)
+                save.launch(displayName)
             }
         }
     }
