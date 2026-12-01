@@ -360,7 +360,7 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
     if (route == 4 && result == null && !busy && inputs.isNotEmpty()) {
         Text("Output size is measured after compression.", style = MaterialTheme.typography.bodySmall)
     }
-    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (busy) GentleWaveLoader()
     if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
     result?.let { product ->
         val length = product.file.length()
