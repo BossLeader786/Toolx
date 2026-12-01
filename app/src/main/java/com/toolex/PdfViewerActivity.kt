@@ -9,6 +9,15 @@ import android.os.ParcelFileDescriptor
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -74,6 +83,8 @@ class PdfViewerActivity : ComponentActivity() {
         var error by remember { mutableStateOf("") }
         var name by remember { mutableStateOf("PDF document") }
         var searching by remember { mutableStateOf(false) }
+        var headerVisible by remember { mutableStateOf(true) }
+
         var query by remember { mutableStateOf("") }
         var matches by remember { mutableStateOf<List<ViewerMatch>>(emptyList()) }
         var matchIndex by remember { mutableIntStateOf(0) }
@@ -96,6 +107,18 @@ class PdfViewerActivity : ComponentActivity() {
             }
         }
         val list = rememberLazyListState()
+        val keepHeader by rememberUpdatedState(searching || menu || file == null)
+        val headerScroll = remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (!keepHeader && kotlin.math.abs(available.y) > kotlin.math.abs(available.x) && kotlin.math.abs(available.y) > 2f) {
+                        headerVisible = available.y > 0f
+                    }
+                    return Offset.Zero
+                }
+            }
+        }
+        LaunchedEffect(searching) { if (searching) headerVisible = true }
         var password by remember { mutableStateOf("") }
         var submitted by remember { mutableStateOf("") }
         var attempt by remember { mutableIntStateOf(0) }
@@ -158,6 +181,9 @@ class PdfViewerActivity : ComponentActivity() {
         LaunchedEffect(notice) { if (notice.isNotEmpty()) { delay(2500); notice = "" } }
         DisposableEffect(file) { val current = file; onDispose { current?.delete() } }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            AnimatedVisibility(visible = headerVisible || searching || menu || file == null,
+                enter = expandVertically(animationSpec = tween(220), expandFrom = Alignment.Top) + fadeIn(tween(160)),
+                exit = shrinkVertically(animationSpec = tween(220), shrinkTowards = Alignment.Top) + fadeOut(tween(140))) {
             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton({ if (searching) { searching = false; query = "" } else finish() }) { Icon(Icons.Outlined.ArrowBack, "Back") }
                 if (searching) {
@@ -211,6 +237,7 @@ class PdfViewerActivity : ComponentActivity() {
                 }
                 }
             }
+            }
             if (notice.isNotEmpty()) Text(notice, Modifier.padding(8.dp), fontSize = 12.sp)
             if (locked) {
                 AlertDialog(onDismissRequest = { finish() }, title = { Text("Password protected PDF") },
@@ -253,7 +280,7 @@ class PdfViewerActivity : ComponentActivity() {
                     }
                     LazyColumn(
                         state = list,
-                        modifier = Modifier.fillMaxSize().background(Color(0xffe8e7e5)).pointerInput(Unit) {
+                        modifier = Modifier.fillMaxSize().background(Color(0xffe8e7e5)).nestedScroll(headerScroll).pointerInput(Unit) {
                             awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false)
                                 val initialZoom = zoom
@@ -278,7 +305,7 @@ class PdfViewerActivity : ComponentActivity() {
                         contentPadding = PaddingValues(vertical = 4.dp)
                     ) {
                         items(count) { index ->
-                            ViewerPage(file!!, index, viewport * .96f * zoom, pan, ratios.getOrElse(index) { 1.414f }, matches.filter { it.page == index }, matches.getOrNull(matchIndex)) {
+                            ViewerPage(file!!, index, viewport * .96f * zoom, pan, ratios.getOrElse(index) { 1.414f }, matches.filter { it.page == index }, matches.getOrNull(matchIndex), singleTap = { if (!searching && !menu) headerVisible = !headerVisible }) {
                                 zoom = if (kotlin.math.abs(zoom - 1f) > .02f) 1f else 2f
                                 pan = 0f
                             }
@@ -316,7 +343,9 @@ class PdfViewerActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ViewerPage(file: File, index: Int, pageWidth: androidx.compose.ui.unit.Dp, pan: Float, ratio: Float, hits: List<ViewerMatch>, active: ViewerMatch?, doubleTap: () -> Unit) {
+private fun ViewerPage(file: File, index: Int, pageWidth: androidx.compose.ui.unit.Dp, pan: Float, ratio: Float, hits: List<ViewerMatch>, active: ViewerMatch?, singleTap: () -> Unit, doubleTap: () -> Unit) {
+    val onSingleTap by rememberUpdatedState(singleTap)
+    val onDoubleTap by rememberUpdatedState(doubleTap)
     val density = LocalDensity.current
     val requestedWidth = with(density) { pageWidth.toPx() }.toInt().coerceAtLeast(1)
     val renderWidth = ((requestedWidth + 255) / 256) * 256
@@ -348,7 +377,7 @@ private fun ViewerPage(file: File, index: Int, pageWidth: androidx.compose.ui.un
                                 size = Size((box.right-box.left)*size.width, (box.bottom-box.top)*size.height))
                         } }
                     }
-                    .pointerInput(doubleTap) { detectTapGestures(onDoubleTap = { doubleTap() }) })
+                    .pointerInput(Unit) { detectTapGestures(onTap = { onSingleTap() }, onDoubleTap = { onDoubleTap() }) })
         }
     } ?: Box(Modifier.fillMaxWidth().height(pageWidth * ratio), contentAlignment = Alignment.Center) { Text("Page ${index + 1}") }
 }
