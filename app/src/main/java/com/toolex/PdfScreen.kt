@@ -159,17 +159,10 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
         }
     }
     }
-    if (busy) GentleWaveLoader()
+    if (vm.generating) ProcessingScreen("Creating PDF…")
     if (vm.pdfStatus.isNotEmpty()) Text(vm.pdfStatus)
     vm.pdf?.let { product ->
-        Text(
-            "Generated PDF · ${bytes(product.file.length())}",
-            style = MaterialTheme.typography.titleMedium,
-        )
-        var preview by remember(product) { mutableStateOf(false) }
-        TextButton({ preview = true }) { Text("Preview") }
         Export(vm, product, "Document", connect)
-        if (preview) PdfPreview(product, pages.size) { preview = false }
     }
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
@@ -277,8 +270,25 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit) {
         else AlertDialog(onDismissRequest = { preview = false }, text = { bitmap?.let { Image(it.asImageBitmap(), "Preview", Modifier.fillMaxWidth()) } }, confirmButton = { TextButton({ preview = false }) { Text("Close") } })
     }
 
-    TextButton({ if (vm.connected) vm.save(p, name) else connect() }, enabled = !vm.saving) {
-        Text(if (vm.connected) "Save to export folder" else "Connect export folder")
+
+}
+
+@Composable
+fun ProcessingScreen(message: String) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = {},
+        properties = androidx.compose.ui.window.DialogProperties(
+            dismissOnBackPress = false, dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false, decorFitsSystemWindows = false
+        )
+    ) {
+        Surface(Modifier.fillMaxSize(), color = Color(0xfffff5f0)) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                GentleWaveLoader()
+                Text(message, color = Color(0xff716b67), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 }
 
