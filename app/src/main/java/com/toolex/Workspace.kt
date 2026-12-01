@@ -124,6 +124,15 @@ class Workspace(app: Application) : AndroidViewModel(app) {
         invalidatePdf()
     }
 
+    private var pdfSession = 0
+
+    fun clearPdfWorkspace() {
+        pdfSession++
+        pages.clear()
+        paper = Paper(size = "Original", margin = 0, quality = defaults.pdf)
+        invalidatePdf()
+    }
+
     private fun invalidatePdf() {
         building?.cancel()
         generating = false
@@ -141,6 +150,7 @@ class Workspace(app: Application) : AndroidViewModel(app) {
 
     fun import(uris: List<Uri>, editor: Boolean) {
         if (importing || uris.isEmpty()) return
+        val session = pdfSession
         viewModelScope.launch {
             importing = true
             try {
@@ -154,6 +164,7 @@ class Workspace(app: Application) : AndroidViewModel(app) {
                         render()
                         break
                     }
+                    if (session != pdfSession) break
                     pages.add(p)
                     invalidatePdf()
                 }
