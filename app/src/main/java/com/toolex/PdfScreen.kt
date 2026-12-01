@@ -232,12 +232,12 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit) {
             targetValue = if (entered) 0f else 1f,
             animationSpec = androidx.compose.animation.core.tween(380), label = "Result push"
         )
-        Surface(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * offset }, color = MaterialTheme.colorScheme.background) {
-    Column(Modifier.fillMaxSize().padding(22.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { TextButton({ resultOpen = false }) { Text("Back") }; Text("Success & Preview", style = MaterialTheme.typography.titleLarge) }
-        bitmap?.let { Image(it.asImageBitmap(), "Output preview", Modifier.fillMaxWidth().height(200.dp), contentScale = ContentScale.Fit) }
-        Text("✓ File created successfully", color = Red)
-        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Surface(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * offset }, color = Color(0xfffff5f0)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(22.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { TextButton({ resultOpen = false }) { Text("Back") }; Text(if (p.mime == "application/pdf") "PDF result" else "Success & Preview", style = MaterialTheme.typography.titleLarge) }
+        bitmap?.let { Image(it.asImageBitmap(), "Output preview", Modifier.fillMaxWidth().height(280.dp), contentScale = ContentScale.Fit) }
+        Text(if (p.mime == "application/pdf") "✓ PDF created successfully" else "✓ File created successfully", color = Red)
+        Surface(shape = MaterialTheme.shapes.large, color = Color(0xfffffaf7)) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text(name + "." + p.ext, style = MaterialTheme.typography.titleMedium)
                 Text(bytes(p.file.length()), style = MaterialTheme.typography.bodySmall)
