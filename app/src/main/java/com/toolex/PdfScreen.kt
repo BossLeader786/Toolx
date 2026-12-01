@@ -178,7 +178,7 @@ fun PdfScreen(vm: Workspace, connect: () -> Unit) {
 }
 
 @Composable
-fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit) {
+fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit, title: String = "Result") {
     var name by rememberSaveable(initial) { mutableStateOf(initial) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -203,12 +203,15 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit) {
     }
     var rename by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf(false) }
-    val bitmap by produceState<Bitmap?>(null, p) {
+    var pageIndex by remember(p) { mutableIntStateOf(0) }
+    var pageCount by remember(p) { mutableIntStateOf(0) }
+    val bitmap by produceState<Bitmap?>(null, p, pageIndex) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 if (p.mime == "application/pdf") {
                     PdfRenderer(ParcelFileDescriptor.open(p.file, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
-                        renderer.openPage(0).use { page ->
+                        pageCount = renderer.pageCount
+                        renderer.openPage(pageIndex.coerceIn(0, renderer.pageCount - 1)).use { page ->
                             val scale = 700f / maxOf(page.width, page.height)
                             Bitmap.createBitmap(maxOf(1,(page.width*scale).toInt()),maxOf(1,(page.height*scale).toInt()),Bitmap.Config.ARGB_8888).also {
                                 it.eraseColor(android.graphics.Color.WHITE)
@@ -226,39 +229,64 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit) {
     if (!resultOpen) TextButton({ resultOpen = true }) { Text("View result") }
     if (resultOpen) androidx.compose.ui.window.Dialog(
         onDismissRequest = { resultOpen = false },
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         var entered by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { entered = true }
         val offset by androidx.compose.animation.core.animateFloatAsState(
             targetValue = if (entered) 0f else 1f,
-            animationSpec = androidx.compose.animation.core.tween(380), label = "Result push"
+            animationSpec = androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.CubicBezierEasing(.2f,.8f,.2f,1f)), label = "Result push"
         )
         Surface(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * offset }, color = Color(0xfffff5f0)) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(22.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { TextButton({ resultOpen = false }) { Text("Back") }; Text(if (p.mime == "application/pdf") "PDF result" else "Success & Preview", style = MaterialTheme.typography.titleLarge) }
-        bitmap?.let { Image(it.asImageBitmap(), "Output preview", Modifier.fillMaxWidth().height(280.dp), contentScale = ContentScale.Fit) }
-        Text(if (p.mime == "application/pdf") "✓ PDF created successfully" else "✓ File created successfully", color = Red)
-        Surface(shape = MaterialTheme.shapes.large, color = Color(0xfffffaf7)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(name + "." + p.ext, style = MaterialTheme.typography.titleMedium)
-                Text(bytes(p.file.length()), style = MaterialTheme.typography.bodySmall)
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            IconButton({ resultOpen = false }, Modifier.size(24.dp)) { Icon(Icons.Outlined.ArrowBack, "Back") }
+            Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(8.dp))
+            Surface(Modifier.width(166.dp).height(222.dp), color = Color.White, shadowElevation = 2.dp) {
+                Box(Modifier.padding(12.dp), contentAlignment = Alignment.Center) {
+                    bitmap?.let { Image(it.asImageBitmap(), "Output preview", Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+                        ?: Icon(if (p.mime == "application/pdf") Icons.Outlined.PictureAsPdf else Icons.Outlined.Description, null, tint = Red)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            if (p.mime == "application/pdf" && pageCount > 0) Row(Modifier.width(170.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                IconButton({ pageIndex-- }, enabled = pageIndex > 0, modifier = Modifier.size(32.dp)) { Icon(Icons.Outlined.ChevronLeft, "Previous page") }
+                Text("Page ${pageIndex+1} of $pageCount", color = Color(0xff81736e), fontSize = 12.sp)
+                IconButton({ pageIndex++ }, enabled = pageIndex < pageCount-1, modifier = Modifier.size(32.dp)) { Icon(Icons.Outlined.ChevronRight, "Next page") }
+            }
+            Row(Modifier.padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Icon(Icons.Outlined.CheckCircle, null, Modifier.size(16.dp), tint = Red)
+                Text(if (p.mime == "application/pdf") "PDF created successfully" else "File created successfully", color = Red, fontSize = 13.sp)
+            }
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = Color(0xfffffaf7), border = BorderStroke(1.dp, Color(0xffeee4de))) {
+                Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+                    Icon(if (p.mime == "application/pdf") Icons.Outlined.PictureAsPdf else Icons.Outlined.Description, null, Modifier.size(36.dp), tint = Red)
+                    Column(Modifier.weight(1f)) {
+                        Text(name + "." + p.ext, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text((if (pageCount > 0) "$pageCount pages · " else "") + android.text.format.Formatter.formatFileSize(context, p.file.length()), fontSize = 12.sp, color = Color(0xff81736e))
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                ResultAction("Preview", Icons.Outlined.Visibility, p.mime == "application/pdf" || bitmap != null) { vm.keepForViewer(p); preview = true }
+                ResultAction("Share", Icons.Outlined.Share) {
+                    try {
+                        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", p.file)
+                        vm.keepForViewer(p)
+                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(p.mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share file"))
+                    } catch (e: Exception) { vm.notice = "No compatible sharing app is available." }
+                }
+                ResultAction("Rename", Icons.Outlined.Edit) { rename = true }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            TextButton({ vm.keepForViewer(p); preview = true }, enabled = p.mime == "application/pdf" || bitmap != null) { Text("Preview") }
-            TextButton({
-                try {
-                    val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", p.file)
-                    vm.keepForViewer(p)
-                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(p.mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share file"))
-                } catch (e: Exception) { vm.notice = "No compatible sharing app is available." }
-            }) { Text("Share") }
-            TextButton({ rename = true }) { Text("Rename") }
-        }
-        PrimaryAction(if (p.mime == "application/pdf") "Save PDF" else "Save file", true) {
-            vm.keepForViewer(p)
-            save.launch(name.trim().ifEmpty { initial } + "." + p.ext)
+        Box(Modifier.padding(top = 12.dp, bottom = 20.dp)) {
+            PrimaryAction(if (p.mime == "application/pdf") "Save PDF" else "Save file") {
+                vm.keepForViewer(p)
+                save.launch(name.trim().ifEmpty { initial } + "." + p.ext)
+            }
         }
     }
         }
@@ -276,6 +304,14 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit) {
 }
 
 @Composable
+private fun ResultAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean = true, action: () -> Unit) {
+    Column(Modifier.clickable(enabled = enabled, onClick = action).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(icon, null, Modifier.size(23.dp))
+        Text(label, fontSize = 12.sp)
+    }
+}
+
+@Composable
 fun ProcessingScreen(message: String) {
     androidx.compose.ui.window.Dialog(
         onDismissRequest = {},
@@ -288,7 +324,8 @@ fun ProcessingScreen(message: String) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
                 verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 GentleWaveLoader()
-                Text(message, color = Color(0xff716b67), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(22.dp))
+                Text(message, color = Color(0xff81736e), fontSize = 12.sp)
             }
         }
     }
@@ -303,7 +340,7 @@ fun GentleWaveLoader() {
             animation = androidx.compose.animation.core.tween(1250, easing = androidx.compose.animation.core.LinearEasing)
         ), label = "Wave phase"
     )
-    Row(Modifier.fillMaxWidth().height(85.dp), horizontalArrangement = Arrangement.spacedBy(17.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(28.dp), horizontalArrangement = Arrangement.spacedBy(17.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         listOf(Color(0xffe82340), Color(0xffe5ac52), Color(0xff17477f)).forEachIndexed { index, color ->
             val offset = (5.0 * kotlin.math.cos(2.0 * Math.PI * (phase + index * .128))).toFloat()
             Box(Modifier.offset(y = offset.dp).size(28.dp).background(color, androidx.compose.foundation.shape.CircleShape))
