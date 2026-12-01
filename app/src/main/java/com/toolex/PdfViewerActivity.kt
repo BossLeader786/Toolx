@@ -161,14 +161,29 @@ class PdfViewerActivity : ComponentActivity() {
             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton({ if (searching) { searching = false; query = "" } else finish() }) { Icon(Icons.Outlined.ArrowBack, "Back") }
                 if (searching) {
-                    TextField(query, { query = it }, Modifier.weight(1f).focusRequester(focus), placeholder = { Text("Search in PDF", fontSize = 13.sp) },
-                        singleLine = true, shape = RoundedCornerShape(24.dp),
-                        colors = TextFieldDefaults.colors(focusedContainerColor = Color(0xfff0e8e4), unfocusedContainerColor = Color(0xfff0e8e4),
-                            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
-                } else Spacer(Modifier.weight(1f))
-                IconButton({ searching = !searching; if (!searching) query = "" }, enabled = file != null) {
-                    Icon(if (searching) Icons.Outlined.Close else Icons.Outlined.Search, if (searching) "Close search" else "Search")
-                }
+                    Row(Modifier.weight(1f).height(36.dp).background(Color(0xfff0e8e4), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.foundation.text.BasicTextField(query, { query = it }, Modifier.weight(1f).focusRequester(focus),
+                            singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xff141413), fontSize = 13.sp),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xff141413)),
+                            decorationBox = { inner ->
+                                Box(contentAlignment = Alignment.CenterStart) {
+                                    if (query.isEmpty()) Text("Search in PDF", fontSize = 13.sp, color = Color(0xff81736e), maxLines = 1)
+                                    inner()
+                                }
+                            })
+                        if (query.isNotBlank()) {
+                            Spacer(Modifier.width(4.dp))
+                            Text(when { searchBusy -> "…"; searchError -> "Error"; matches.isEmpty() -> "0/0"; else -> "${matchIndex+1}/${matches.size}" },
+                                fontSize = 11.sp, color = Color(0xff81736e), maxLines = 1)
+                        }
+                    }
+                    IconButton({ matchIndex = (matchIndex-1).coerceAtLeast(0); jump++ }, Modifier.size(36.dp), enabled = !searchBusy && matchIndex > 0) { Icon(Icons.Outlined.KeyboardArrowUp, "Previous match") }
+                    IconButton({ matchIndex++; jump++ }, Modifier.size(36.dp), enabled = !searchBusy && matchIndex < matches.lastIndex) { Icon(Icons.Outlined.KeyboardArrowDown, "Next match") }
+                    IconButton({ searching = false; query = "" }, Modifier.size(36.dp)) { Icon(Icons.Outlined.Close, "Close search") }
+                } else {
+                    Spacer(Modifier.weight(1f))
+                    IconButton({ searching = true }, enabled = file != null) { Icon(Icons.Outlined.Search, "Search") }
                 Box {
                     IconButton({ menu = true }) { Icon(Icons.Outlined.MoreVert, "More options") }
                     DropdownMenu(menu, { menu = false }) {
@@ -194,11 +209,7 @@ class PdfViewerActivity : ComponentActivity() {
                         })
                     }
                 }
-            }
-            if (searching && query.isNotBlank()) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(when { searchBusy -> "Searching…"; searchError -> "Search unavailable"; matches.isEmpty() -> "No searchable matches"; else -> "${matchIndex+1} / ${matches.size} matches" }, Modifier.weight(1f), fontSize = 12.sp)
-                IconButton({ matchIndex = (matchIndex-1).coerceAtLeast(0); jump++ }, enabled = matchIndex > 0) { Icon(Icons.Outlined.KeyboardArrowUp, "Previous match") }
-                IconButton({ matchIndex++; jump++ }, enabled = matchIndex < matches.lastIndex) { Icon(Icons.Outlined.KeyboardArrowDown, "Next match") }
+                }
             }
             if (notice.isNotEmpty()) Text(notice, Modifier.padding(8.dp), fontSize = 12.sp)
             if (locked) {
