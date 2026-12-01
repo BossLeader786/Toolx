@@ -52,14 +52,12 @@ fun ImageUtility(vm: Workspace, resize: Boolean, connect: () -> Unit) {
     }
     Column(Modifier.fillMaxSize()) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Text("Image", style = MaterialTheme.typography.titleMedium)
-    if (photo == null) FileSelectionArea("Select Image", "Tap to select an image", Icons.Outlined.Image, !busy) { picker.launch(arrayOf("image/*")) }
-    else OutlinedButton({ picker.launch(arrayOf("image/*")) }, enabled = !busy) { Text("Select Image") }
+    if (photo == null) FileSelectionArea("Select Image", "", Icons.Outlined.Image, !busy) { picker.launch(arrayOf("image/*")) }
+    else TextButton({ picker.launch(arrayOf("image/*")) }, enabled = !busy) { Text("Select Image") }
     photo?.let { source ->
         Thumb(vm, source, 720, Modifier.fillMaxWidth().height(190.dp))
-        Text("Original · ${source.width} × ${source.height} · ${bytes(source.bytes)}")
-        Text("Image configuration", style = MaterialTheme.typography.titleMedium)
-        ConfigurationCard {
+        Text("${source.width} × ${source.height}", style = MaterialTheme.typography.bodySmall)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (resize) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Pixels", "Percentage").forEachIndexed { index, text ->
@@ -104,12 +102,12 @@ fun ImageUtility(vm: Workspace, resize: Boolean, connect: () -> Unit) {
                         output = null
                     }
                 }, enabled = !busy)
-                Text("Maintain Aspect Ratio")
+                Text("Keep ratio")
             }
         }
         if (!busy) {
-            Choice("Output format", format, listOf("JPG", "PNG")) { format = it; output = null }
-            if (format == "JPG") Dial("Output quality", quality.toFloat(), 1f..100f) {
+            Choice("Format", format, listOf("JPG", "PNG")) { format = it; output = null }
+            if (format == "JPG") Dial("Quality", quality.toFloat(), 1f..100f) {
                 quality = it.roundToInt()
                 output = null
             }
