@@ -10,7 +10,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -82,7 +85,7 @@ class PdfViewerActivity : ComponentActivity() {
         }
         DisposableEffect(file) { val current = file; onDispose { current?.delete() } }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton({ finish() }) { Text("Back") }
                 Text(name, Modifier.weight(1f), maxLines = 1)
                 TextButton({
@@ -100,9 +103,45 @@ class PdfViewerActivity : ComponentActivity() {
             } else if (error.isNotEmpty()) Text(error, Modifier.padding(20.dp))
             else if (file == null) GentleWaveLoader()
             else {
-                Text("${list.firstVisibleItemIndex + 1} / $count", Modifier.align(Alignment.CenterHorizontally).padding(8.dp))
-                LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(8.dp)) {
-                    items(count) { index -> ViewerPage(file!!, index) }
+                var zoom by remember { mutableFloatStateOf(1f) }
+                var pan by remember { mutableFloatStateOf(0f) }
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBoundsCompat()) {
+                    val viewport = maxWidth
+                    LazyColumn(
+                        state = list,
+                        modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                do {
+                                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                    if (event.changes.count { it.pressed } > 1) {
+                                        val factor = event.calculateZoom()
+                                        zoom = (zoom * factor).coerceIn(1f, 5f)
+                                        pan = (pan + event.calculatePan().x).coerceIn(-size.width * (zoom - 1f)/2, size.width * (zoom - 1f)/2)
+                                        event.changes.forEach { it.consume() }
+                                    } else if (zoom > 1f) {
+                                        val dx = event.calculatePan().x
+                                        if (kotlin.math.abs(dx) > kotlin.math.abs(event.calculatePan().y)) {
+                                            pan = (pan + dx).coerceIn(-size.width * (zoom - 1f)/2, size.width * (zoom - 1f)/2)
+                                            event.changes.forEach { it.consume() }
+                                        }
+                                    }
+                                } while (event.changes.any { it.pressed })
+                            }
+                        },
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp)
+                    ) {
+                        items(count) { index ->
+                            ViewerPage(file!!, index, viewport * zoom, pan) {
+                                zoom = if (zoom > 1f) 1f else 2.5f
+                                pan = 0f
+                            }
+                        }
+                    }
+                    Surface(Modifier.align(Alignment.BottomEnd).padding(12.dp), shape = MaterialTheme.shapes.small, color = Color(0xcc303030)) {
+                        Text("${list.firstVisibleItemIndex + 1} / $count", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = Color.White)
+                    }
                 }
             }
         }
@@ -110,10 +149,7 @@ class PdfViewerActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ViewerPage(file: File, index: Int) {
-    var zoom by remember { mutableFloatStateOf(1f) }
-    var x by remember { mutableFloatStateOf(0f) }
-    var y by remember { mutableFloatStateOf(0f) }
+private fun ViewerPage(file: File, index: Int, pageWidth: androidx.compose.ui.unit.Dp, pan: Float, doubleTap: () -> Unit) {
     val bitmap by produceState<Bitmap?>(null, file, index) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -130,14 +166,10 @@ private fun ViewerPage(file: File, index: Int) {
         }
     }
     bitmap?.let { image ->
-        Box(Modifier.fillMaxWidth().aspectRatio(image.width.toFloat() / image.height).clipToBoundsCompat()) {
-            Image(image.asImageBitmap(), "Page ${index + 1}", Modifier.fillMaxSize()
-                .pointerInput(Unit) { detectTapGestures(onDoubleTap = { zoom = if (zoom > 1f) 1f else 2f; x = 0f; y = 0f }) }
-                .pointerInput(Unit) { detectTransformGestures { _, pan, change, _ ->
-                    zoom = (zoom * change).coerceIn(1f, 4f)
-                    x = if (zoom == 1f) 0f else (x + pan.x).coerceIn(-size.width * (zoom - 1f)/2, size.width * (zoom - 1f)/2)
-                    y = if (zoom == 1f) 0f else (y + pan.y).coerceIn(-size.height * (zoom - 1f)/2, size.height * (zoom - 1f)/2)
-                } }.graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = x; translationY = y })
+        Box(Modifier.fillMaxWidth().height(pageWidth * (image.height.toFloat() / image.width)), contentAlignment = Alignment.Center) {
+            Image(image.asImageBitmap(), "Page ${index + 1}",
+                Modifier.requiredWidth(pageWidth).fillMaxHeight().graphicsLayer { translationX = pan }
+                    .pointerInput(doubleTap) { detectTapGestures(onDoubleTap = { doubleTap() }) })
         }
     } ?: Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) { Text("Page ${index + 1}") }
 }
