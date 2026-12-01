@@ -1,0 +1,119 @@
+package com.toolex
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+class PdfViewerActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val uri = intent.data
+        setContent {
+            MaterialTheme {
+                Surface(Modifier.fillMaxSize(), color = Color(0xfffff5f0)) {
+                    if (uri == null) Text("No PDF selected") else Viewer(uri)
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Viewer(uri: Uri) {
+        var file by remember { mutableStateOf<File?>(null) }
+        var count by remember { mutableIntStateOf(0) }
+        var error by remember { mutableStateOf("") }
+        var name by remember { mutableStateOf("PDF document") }
+        val list = rememberLazyListState()
+        LaunchedEffect(uri) {
+            try {
+                withContext(Dispatchers.IO) {
+                    val f = File.createTempFile("viewer-", ".pdf", cacheDir)
+                    try {
+                        requireNotNull(contentResolver.openInputStream(uri)).use { input -> f.outputStream().use { input.copyTo(it) } }
+                        val pages = PdfRenderer(ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)).use { it.pageCount }
+                        val title = runCatching { contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull()
+                        withContext(Dispatchers.Main) { file = f; count = pages; name = title ?: "PDF document" }
+                    } catch (e: Exception) { f.delete(); throw e }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { error = "Unable to open PDF. It may be damaged or password protected." }
+        }
+        DisposableEffect(file) { val current = file; onDispose { current?.delete() } }
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton({ finish() }) { Text("Back") }
+                Text(name, Modifier.weight(1f), maxLines = 1)
+                TextButton({
+                    runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share PDF")) }
+                }) { Text("Share") }
+            }
+            if (error.isNotEmpty()) Text(error, Modifier.padding(20.dp))
+            else if (file == null) GentleWaveLoader()
+            else {
+                Text("${list.firstVisibleItemIndex + 1} / $count", Modifier.align(Alignment.CenterHorizontally).padding(8.dp))
+                LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(8.dp)) {
+                    items(count) { index -> ViewerPage(file!!, index) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ViewerPage(file: File, index: Int) {
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var x by remember { mutableFloatStateOf(0f) }
+    var y by remember { mutableFloatStateOf(0f) }
+    val bitmap by produceState<Bitmap?>(null, file, index) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
+                    renderer.openPage(index).use { page ->
+                        val scale = 1600f / maxOf(page.width, page.height)
+                        Bitmap.createBitmap(maxOf(1, (page.width * scale).toInt()), maxOf(1, (page.height * scale).toInt()), Bitmap.Config.ARGB_8888).also {
+                            it.eraseColor(android.graphics.Color.WHITE)
+                            page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        }
+                    }
+                }
+            }.getOrNull()
+        }
+    }
+    bitmap?.let { image ->
+        Box(Modifier.fillMaxWidth().aspectRatio(image.width.toFloat() / image.height).clipToBoundsCompat()) {
+            Image(image.asImageBitmap(), "Page ${index + 1}", Modifier.fillMaxSize()
+                .pointerInput(Unit) { detectTapGestures(onDoubleTap = { zoom = if (zoom > 1f) 1f else 2f; x = 0f; y = 0f }) }
+                .pointerInput(Unit) { detectTransformGestures { _, pan, change, _ ->
+                    zoom = (zoom * change).coerceIn(1f, 4f)
+                    x = if (zoom == 1f) 0f else (x + pan.x).coerceIn(-size.width * (zoom - 1f)/2, size.width * (zoom - 1f)/2)
+                    y = if (zoom == 1f) 0f else (y + pan.y).coerceIn(-size.height * (zoom - 1f)/2, size.height * (zoom - 1f)/2)
+                } }.graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = x; translationY = y })
+        }
+    } ?: Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) { Text("Page ${index + 1}") }
+}
+
+private fun Modifier.clipToBoundsCompat() = this.graphicsLayer { clip = true }
