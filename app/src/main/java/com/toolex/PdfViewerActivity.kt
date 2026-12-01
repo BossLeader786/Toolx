@@ -123,6 +123,7 @@ class PdfViewerActivity : ComponentActivity() {
         var submitted by remember { mutableStateOf("") }
         var attempt by remember { mutableIntStateOf(0) }
         var locked by remember { mutableStateOf(false) }
+        var wrongPassword by remember { mutableStateOf(false) }
         LaunchedEffect(uri, attempt) {
             error = ""
             locked = false
@@ -149,7 +150,7 @@ class PdfViewerActivity : ComponentActivity() {
                     } catch (e: Exception) { f.delete(); throw e }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException) { locked = true; password = "" }
+            catch (e: com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException) { wrongPassword = attempt > 0; locked = true; password = "" }
             catch (e: Exception) { error = "Unable to open PDF. It may be damaged or unsupported." }
         }
         LaunchedEffect(query, file) {
@@ -185,8 +186,7 @@ class PdfViewerActivity : ComponentActivity() {
             if (notice.isNotEmpty()) Text(notice, Modifier.padding(8.dp), fontSize = 12.sp)
             if (locked) {
                 var revealPassword by remember { mutableStateOf(false) }
-                var passwordEdited by remember(attempt) { mutableStateOf(false) }
-                val invalid = attempt > 0 && !passwordEdited
+                val invalid = wrongPassword
                 val red = Color(0xffed342a)
                 AlertDialog(
                     onDismissRequest = { finish() },
@@ -198,17 +198,17 @@ class PdfViewerActivity : ComponentActivity() {
                     } },
                     text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Enter password to open this PDF.", color = Color(0xff81736e), fontSize = 14.sp)
-                        OutlinedTextField(password, { password = it; passwordEdited = true },
+                        TextField(password, { password = it; wrongPassword = false },
                             modifier = Modifier.fillMaxWidth(), placeholder = { Text("Password") }, singleLine = true,
                             shape = RoundedCornerShape(10.dp), isError = invalid,
-                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = red, unfocusedBorderColor = Color(0xffd8cdc7), errorBorderColor = red),
+                            colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, errorContainerColor = Color.Transparent, focusedIndicatorColor = Color(0xffb7a8a1), unfocusedIndicatorColor = Color(0xffb7a8a1), errorIndicatorColor = red),
                             visualTransformation = if (revealPassword) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
                             trailingIcon = { IconButton({ revealPassword = !revealPassword }) {
                                 Icon(if (revealPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (revealPassword) "Hide password" else "Show password")
                             } })
                         if (invalid) Text("Incorrect password. Try again.", color = red, fontSize = 12.sp)
                     } },
-                    confirmButton = { Button({ submitted = password; password = ""; attempt++ }, enabled = password.isNotEmpty(),
+                    confirmButton = { Button({ wrongPassword = false; locked = false; submitted = password; password = ""; attempt++ }, enabled = password.isNotEmpty(),
                         colors = ButtonDefaults.buttonColors(containerColor = red, contentColor = Color.White),
                         shape = RoundedCornerShape(24.dp)) { Text("Open") } },
                     dismissButton = { TextButton({ finish() }) { Text("Cancel", color = Color(0xff81736e)) } })
