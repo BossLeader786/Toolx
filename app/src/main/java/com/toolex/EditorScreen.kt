@@ -190,7 +190,7 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
                     if (vm.imageStatus.isNotEmpty()) Text(vm.imageStatus)
                     vm.image?.let { output ->
                         Text("${output.width} × ${output.height} · ${bytes(output.file.length())}")
-                        Export(vm, output, p.name.substringBeforeLast('.', p.name) + "_edited", connect)
+                        Export(vm, output, p.name.substringBeforeLast('.', p.name) + "_edited", connect, "Image Editor")
                     }
                 }
             }, confirmButton = { TextButton({ save = false }) { Text("Close") } })
