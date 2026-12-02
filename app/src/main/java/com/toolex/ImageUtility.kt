@@ -1,6 +1,7 @@
 package com.toolex
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
@@ -30,7 +31,7 @@ fun ImageUtility(vm: Workspace, resize: Boolean, connect: () -> Unit) {
     var locked by remember { mutableStateOf(true) }
     var width by remember { mutableStateOf("") }
     var height by remember { mutableStateOf("") }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             busy = true
             error = ""
@@ -52,8 +53,8 @@ fun ImageUtility(vm: Workspace, resize: Boolean, connect: () -> Unit) {
     }
     Column(Modifier.fillMaxSize()) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    if (photo == null) FileSelectionArea("Select Image", "", Icons.Outlined.Image, !busy) { picker.launch(arrayOf("image/*")) }
-    else TextButton({ picker.launch(arrayOf("image/*")) }, enabled = !busy) { Text("Select Image") }
+    if (photo == null) FileSelectionArea("Select Image", "", Icons.Outlined.Image, !busy) { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    else TextButton({ picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !busy) { Text("Select Image") }
     photo?.let { source ->
         Thumb(vm, source, 720, Modifier.fillMaxWidth().height(190.dp))
         Text("${source.width} × ${source.height}", style = MaterialTheme.typography.bodySmall)
