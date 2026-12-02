@@ -2,6 +2,7 @@ package com.toolex
 
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -30,7 +31,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun EditorScreen(vm: Workspace, connect: () -> Unit) {
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.import(listOf(uri), true)
     }
     var colors by rememberSaveable { mutableStateOf(false) }
@@ -58,7 +59,7 @@ fun EditorScreen(vm: Workspace, connect: () -> Unit) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     if (p == null) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Image", style = MaterialTheme.typography.titleMedium)
-                        FileSelectionArea("Select Image", "Choose an image to edit", Icons.Outlined.AddPhotoAlternate, !vm.importing) { picker.launch(arrayOf("image/*")) }
+                        FileSelectionArea("Select Image", "Choose an image to edit", Icons.Outlined.AddPhotoAlternate, !vm.importing) { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             HorizontalDivider(Modifier.weight(1f)); Text("or"); HorizontalDivider(Modifier.weight(1f))
                         }
