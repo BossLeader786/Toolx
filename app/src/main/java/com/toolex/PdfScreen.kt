@@ -168,24 +168,8 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit, titl
     val scope = rememberCoroutineScope()
     val mime = p.mime
     val displayName = name.trim().ifEmpty { initial }.removeSuffix("." + p.ext) + "." + p.ext
-    val save = androidx.activity.compose.rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(mime)
-    ) { uri ->
-        if (uri != null) scope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { stream ->
-                        p.file.inputStream().use { it.copyTo(stream) }
-                    }
-                }
-                vm.notice = "File saved."
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                vm.notice = "Could not save the file."
-            }
-        }
-    }
+    var saveMessage by remember(p) { mutableStateOf<String?>(null) }
+    var savingFile by remember(p) { mutableStateOf(false) }
     var rename by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf(false) }
     var pageIndex by remember(p) { mutableIntStateOf(0) }
@@ -268,15 +252,30 @@ fun Export(vm: Workspace, p: Product, initial: String, connect: () -> Unit, titl
             }
         }
         Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp)) {
-            PrimaryAction(if (p.mime == "application/pdf") "Save PDF" else "Save file") {
+            PrimaryAction(if (p.mime == "application/pdf") "Save PDF" else "Save file", !savingFile) {
                 vm.keepForViewer(p)
-                save.launch(displayName)
+                if (!savingFile) {
+                    savingFile = true
+                    scope.launch {
+                        try {
+                            val location = withContext(Dispatchers.IO) {
+                                vm.storage.saveAutomatic(p.file, displayName, mime)
+                            }
+                            saveMessage = "Saved to " + location
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            saveMessage = e.message ?: "Could not save file."
+                        } finally { savingFile = false }
+                    }
+                }
             }
         }
     }
         }
     }
 
+    saveMessage?.let { message -> AlertDialog(onDismissRequest = { saveMessage = null }, text = { Text(message) }, confirmButton = { TextButton({ saveMessage = null }) { Text("OK") } }) }
     if (rename) AlertDialog(onDismissRequest = { rename = false }, title = { Text("Rename file") },
         text = { OutlinedTextField(name, { name = it }, singleLine = true, suffix = { Text("." + p.ext) }) },
         confirmButton = { TextButton({ rename = false }) { Text("Done") } })
