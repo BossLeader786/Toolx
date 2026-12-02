@@ -34,6 +34,47 @@ class SharedStorage(private val context: Context) {
     }
 
     @Synchronized
+    fun saveAutomatic(file: File, filename: String, mime: String): String {
+        val safe = filename.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_")
+        val ext = safe.substringAfterLast('.', "bin")
+        val stem = safe.substringBeforeLast('.')
+        if (tree != null) {
+            val uri = save(file, stem, ext, mime)
+            return "Toolx/" + Docs.getDocumentId(uri).substringAfterLast('/')
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val store = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, safe)
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/Toolx/")
+                put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = requireNotNull(resolver.insert(store, values)) { "Could not create output file." }
+            try {
+                requireNotNull(resolver.openOutputStream(uri)).use { out -> file.inputStream().use { it.copyTo(out) } }
+                resolver.update(uri, android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+                }, null, null)
+                val actual = resolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use {
+                    if (it.moveToFirst()) it.getString(0) else safe
+                } ?: safe
+                return "Download/Toolx/" + actual
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+        }
+        val folder = File(context.getExternalFilesDir(null) ?: context.filesDir, "Toolx")
+        check(folder.isDirectory || folder.mkdirs()) { "Could not create Toolx folder." }
+        var target = File(folder, safe)
+        var index = 1
+        while (target.exists()) target = File(folder, "$stem (${index++}).$ext")
+        file.copyTo(target)
+        return target.absolutePath
+    }
+
+    @Synchronized
     fun save(file: File, title: String, ext: String, mime: String): Uri {
         val folder = requireNotNull(tree) { "Connect the Toolx folder in Settings." }
         val id = Docs.getTreeDocumentId(folder)
