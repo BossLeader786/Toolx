@@ -49,7 +49,7 @@ internal class PdfOperations(private val studio: Studio) {
 
     private fun load(file: File) = PDDocument.load(file, MemoryUsageSetting.setupTempFileOnly())
 
-    fun read(uri: Uri): PdfInput {
+    fun read(uri: Uri, allowLocked: Boolean = false): PdfInput {
         val resolver = studio.context.contentResolver
         val file = studio.temp("pdf")
         try {
@@ -68,8 +68,8 @@ internal class PdfOperations(private val studio: Studio) {
                     }
                 }
             }
-            val pages = load(file).use { it.numberOfPages }
-            require(pages > 0) { "This PDF contains no pages." }
+            val pages = try { load(file).use { it.numberOfPages } } catch (e: com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException) { if (allowLocked) 0 else throw e }
+            require(pages > 0 || allowLocked) { "This PDF contains no pages." }
             return PdfInput(file, name, pages)
         } catch (e: Throwable) {
             file.delete()
@@ -110,6 +110,12 @@ internal class PdfOperations(private val studio: Studio) {
                             }
                             result.save(output)
                         }
+                    }
+                }
+                14 -> {
+                    PDDocument.load(input.file, password, MemoryUsageSetting.setupTempFileOnly()).use { doc ->
+                        doc.isAllSecurityToBeRemoved = true
+                        doc.save(output)
                     }
                 }
                 12 -> {
@@ -239,7 +245,7 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
                 withContext(Dispatchers.IO) {
                     for (uri in if (route == 8) uris else uris.take(1)) {
                         ensureActive()
-                        incoming.add(engine.read(uri))
+                        incoming.add(engine.read(uri, route == 14))
                     }
                 }
                 if (route == 8) {
@@ -270,6 +276,7 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
         7 -> if (allPages) "Export Images" else "Export Page"
         8 -> "Merge PDFs"
         11 -> "Extract Pages"
+        14 -> "Unlock PDF"
         else -> "Protect PDF"
     }
     Column(Modifier.fillMaxSize()) {
@@ -323,13 +330,13 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
         }
     }
-    if (route == 12) OutlinedTextField(password, { password = it; result = null }, enabled = !busy,
-        label = { Text("Open password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+    if (route == 12 || route == 14) OutlinedTextField(password, { password = it; result = null }, enabled = !busy,
+        label = { Text(if (route == 14) "Existing password" else "Open password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
     }
     if (busy) ProcessingScreen("Processing…")
     if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
     result?.let { product ->
-        Export(vm, product, "Toolx-${action.substringBefore(' ').lowercase()}", connect, when(route) { 4 -> "PDF Compressor"; 7 -> "PDF to Images"; 8 -> "Merge PDF"; 11 -> "Split PDF"; else -> "Protect PDF" })
+        Export(vm, product, "Toolx-${action.substringBefore(' ').lowercase()}", connect, when(route) { 4 -> "PDF Compressor"; 7 -> "PDF to Images"; 8 -> "Merge PDF"; 11 -> "Split PDF"; 14 -> "Unlock PDF"; else -> "Protect PDF" })
     }
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
@@ -349,7 +356,7 @@ fun PdfUtility(route: Int, vm: Workspace, connect: () -> Unit) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "Unable to process this PDF."
+                error = if (e is com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException) "Incorrect password" else e.message ?: "Unable to process this PDF."
             } catch (e: OutOfMemoryError) {
                 error = "This PDF is too large to process on this device."
             } finally {
