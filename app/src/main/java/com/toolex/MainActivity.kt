@@ -316,6 +316,7 @@ private val tools = listOf(
     Tool("Images to PDF", 5, Icons.Outlined.Image, Blue, "PDF"),
     Tool("PDF Compressor", 4, Icons.Outlined.FileDownload, Color(0xff158735), "PDF"),
     Tool("Protect PDF", 12, Icons.Outlined.Lock, Color(0xffbd155f), "PDF"),
+    Tool("Unlock PDF", 14, Icons.Outlined.LockOpen, Color(0xffbd155f), "PDF"),
     Tool("Image Editor", 6, Icons.Outlined.Crop, Blue, "Image"),
     Tool("Image Resize", 9, Icons.Outlined.AspectRatio, Color(0xff7851de), "Image"),
     Tool("PNG ↔ JPG", 10, Icons.Outlined.Transform, Color(0xff9a6400), "Image"),
@@ -494,22 +495,6 @@ fun Dial(
 
 @Composable
 fun Settings(vm: Workspace, connect: () -> Unit) {
-    var section by rememberSaveable { mutableStateOf("") }
-    fun toggle(value: String) {
-        section = if (section == value) "" else value
-    }
-    Entry(
-        "Save location",
-        "/storage/emulated/0/Toolx/ · " + if (vm.connected) "Connected" else "Connect folder",
-        Icons.Outlined.Folder,
-        connect,
-    )
-    Text("ABOUT", style = MaterialTheme.typography.labelSmall)
-    Entry("Privacy", "Offline processing", Icons.Outlined.VerifiedUser) { toggle("privacy") }
-    if (section == "privacy")
-        Text(
-            "All processing happens on your device. No accounts, analytics, ads or network access."
-        )
     val c = LocalContext.current
     Text(
         "App version   " +
