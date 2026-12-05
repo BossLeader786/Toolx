@@ -1,4 +1,4 @@
-import io, threading, tempfile
+import io, threading, tempfile, os
 from pathlib import Path
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     # Large uncompressed image PDF for compression test.
     big=tmp/"large.pdf"
     Image.effect_noise((1800,1800),80).convert("RGB").save(big,"PDF",quality=100)
-    browser=p.chromium.launch()
+    browser=getattr(p,os.environ.get('BROWSER','chromium')).launch()
     for viewport in [{"width":390,"height":844},{"width":1440,"height":900}]:
         page=browser.new_page(viewport=viewport,accept_downloads=True)
         errors=[]
@@ -55,6 +55,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
                 if slug=="image-resize":
                     assert Image.open(dest).size==(300,200)
             print("PASS",viewport["width"],slug,flush=True)
+        for slug,filename in [("jpg-to-png","bad.jpg"),("merge-pdf","bad.pdf"),("pdf-to-images","bad.pdf")]:
+            page.goto(base+"/"+slug+"/")
+            payload={"name":filename,"mimeType":"application/octet-stream","buffer":b"invalid file"}
+            page.locator("#localFile").set_input_files([payload,payload] if slug=="merge-pdf" else payload)
+            page.locator(".process").click()
+            page.wait_for_function("document.querySelector('.hint').textContent.includes('valid')")
+            assert page.locator(".process").is_enabled()
+            print("PASS invalid input",slug,flush=True)
         assert not errors,errors
         page.close()
     browser.close()
