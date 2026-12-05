@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://toolx.live/</loc></url>
+  <url><loc>https://toolx.live/images-to-pdf/</loc></url>
+  <url><loc>https://toolx.live/pdf-compressor/</loc></url>
+  <url><loc>https://toolx.live/merge-pdf/</loc></url>
+  <url><loc>https://toolx.live/split-pdf/</loc></url>
+  <url><loc>https://toolx.live/protect-pdf/</loc></url>
+  <url><loc>https://toolx.live/unlock-pdf/</loc></url>
+  <url><loc>https://toolx.live/pdf-to-images/</loc></url>
+  <url><loc>https://toolx.live/jpg-to-png/</loc></url>
+  <url><loc>https://toolx.live/png-to-jpg/</loc></url>
+  <url><loc>https://toolx.live/image-resize/</loc></url>
 </urlset>
