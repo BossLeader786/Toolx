@@ -22,6 +22,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         page=browser.new_page(viewport=viewport,accept_downloads=True)
         errors=[]
         page.on("pageerror",lambda e:errors.append(str(e)))
+        page.on("console",lambda m:print("BROWSER",m.type,m.text,flush=True))
         for slug in ["","images-to-pdf","merge-pdf","split-pdf","pdf-compressor","pdf-to-images","jpg-to-png","png-to-jpg","image-resize","protect-pdf","unlock-pdf","privacy"]:
             response=page.goto(base+"/"+(slug+"/" if slug else ""))
             assert response.status==200,slug
@@ -36,9 +37,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
             page.goto(base+"/"+slug+"/")
             page.locator("#localFile").set_input_files([str(x) for x in files])
             if slug=="image-resize": page.locator("select").select_option("50%")
+            page.wait_for_function("!document.querySelector('.process').disabled")
             page.locator(".process").click()
             try: page.wait_for_url("**/download/?id=*",timeout=60000)
-            except Exception: raise AssertionError(slug+": "+page.locator(".hint").inner_text())
+            except Exception: raise AssertionError(slug+": "+str(page.evaluate("({url:location.href,hidden:document.querySelector(\'#toolWorkspace\')?.hidden, hint:document.querySelector(\'.hint\')?.textContent, loading:document.querySelector(\'.tx-stage\')?.textContent, files:document.querySelector(\'#localFile\')?.files.length, disabled:document.querySelector(\'.process\')?.disabled})"))+" errors="+str(errors))
             link=page.locator("#downloadStage a[download]").first
             with page.expect_download() as d: link.click()
             download=d.value
