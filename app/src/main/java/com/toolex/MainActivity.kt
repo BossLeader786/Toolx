@@ -68,7 +68,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val vm: Workspace = viewModel()
-            val dark = false
+            val prefs = remember { getSharedPreferences("appearance", MODE_PRIVATE) }
+            var appearance by remember { mutableStateOf(prefs.getString("theme", "Light") ?: "Light") }
+            val dark = appearance == "Dark" || (appearance == "System default" && isSystemInDarkTheme())
             LaunchedEffect(dark) {
                 val style =
                     if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -83,10 +85,15 @@ class MainActivity : ComponentActivity() {
                 colorScheme =
                     if (dark)
                         darkColorScheme(
-                            background = Color(0xff211f1c),
-                            surface = Color(0xff211f1c),
-                            primary = Color(0xffff9482),
-                            secondary = Color(0xff91c1f2),
+                            background = Color(0xff191817),
+                            surface = Color(0xff191817),
+                            onSurface = Color(0xfff4efeb),
+                            onBackground = Color(0xfff4efeb),
+                            surfaceContainerLow = Color(0xff242220),
+                            surfaceContainer = Color(0xff302623),
+                            primary = Color(0xffff766c),
+                            secondary = Color(0xff91b7f5),
+                            outline = Color(0xffb6aaa3),
                         )
                     else
                         lightColorScheme(
@@ -104,7 +111,7 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize()) {
                     var ready by rememberSaveable { mutableStateOf(savedInstanceState != null) }
                     var showOpening by rememberSaveable { mutableStateOf(!ready) }
-                    if (ready) App(vm)
+                    if (ready) App(vm, appearance) { appearance = it; prefs.edit().putString("theme", it).apply() }
                     if (showOpening) OpeningArtwork(
                         onHome = { ready = true },
                         onFinished = { showOpening = false }
@@ -130,7 +137,7 @@ private fun OpeningArtwork(onHome: () -> Unit, onFinished: () -> Unit) {
     val palette = remember { listOf(Color(0xffe82340), Color(0xffe5ac52), Color(0xff17477f)) }
     BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer {
         alpha = 1f - phase(1.55f, .4f)
-    }.background(Cream)) {
+    }.background(MaterialTheme.colorScheme.background)) {
         Canvas(Modifier.fillMaxSize()) {
             val unit = size.width / 530f
             for (i in 0..2) {
@@ -156,7 +163,7 @@ private fun OpeningArtwork(onHome: () -> Unit, onFinished: () -> Unit) {
 }
 
 @Composable
-private fun App(vm: Workspace) {
+private fun App(vm: Workspace, appearance: String, setAppearance: (String) -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     var explain by rememberSaveable { mutableStateOf(false) }
     val folder =
@@ -223,7 +230,7 @@ private fun App(vm: Workspace) {
                         when (root) {
                             0 -> { PremiumHero { open(1) }; Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text("Explore Tools", fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)) }; ToolGrid(homeTools, 3, open, homeStyle = true) }
                             1 -> ToolCatalogue(false, open)
-                            2 -> Settings(vm) { explain = true }
+                            2 -> Settings(vm, appearance, setAppearance) { explain = true }
                         }
                     }
                 }
@@ -262,7 +269,7 @@ private fun App(vm: Workspace) {
                             0 -> { PremiumHero { open(1) }; Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text("Explore Tools", fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)) }; ToolGrid(homeTools, 3, open, homeStyle = true) }
                             1 -> ToolCatalogue(false, open)
                             3, 13 -> { CategoryHero(tab == 13); ToolGrid(tools.filter { it.category == if (tab == 13) "Image" else "PDF" }, 3, open) }
-                            2 -> Settings(vm) { explain = true }
+                            2 -> Settings(vm, appearance, setAppearance) { explain = true }
                             5 -> PdfScreen(vm) { explain = true }
                             9, 10 -> ImageUtility(vm, resize = tab == 9) { explain = true }
                             else -> PdfUtility(tab, vm) { explain = true }
@@ -342,7 +349,7 @@ private fun ToolHeader(title: String, back: (() -> Unit)?, search: (() -> Unit)?
 @Composable
 private fun PremiumHero(open: () -> Unit) {
     Surface(shape = RoundedCornerShape(28.dp), shadowElevation = 5.dp) {
-        Box(Modifier.fillMaxWidth().height(190.dp).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceContainerLow, Red.copy(alpha = .13f))))) {
+        Box(Modifier.fillMaxWidth().height(190.dp).background(Brush.linearGradient(if (MaterialTheme.colorScheme.background == Color(0xff191817)) listOf(Color(0xff302623), Color(0xff42292b)) else listOf(MaterialTheme.colorScheme.surfaceContainerLow, Red.copy(alpha = .13f))))) {
             Canvas(Modifier.matchParentSize()) {
                 val w = size.width; val h = size.height
                 val p = Path().apply { moveTo(w*.42f,h); cubicTo(w*.83f,h*.94f,w*.53f,h*.24f,w*.95f,0f); lineTo(w,0f); lineTo(w,h); close() }
@@ -402,7 +409,12 @@ private fun ToolGrid(items: List<Tool>, columns: Int, open: (Int) -> Unit, homeS
                 row.forEach { tool ->
                     Surface(onClick = { open(tool.route) }, modifier = Modifier.weight(1f).height(116.dp),
                         shape = RoundedCornerShape(24.dp),
-                        color = if (homeStyle) androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceContainerLow, tool.color, .12f) else MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 4.dp) {
+                        color = if (homeStyle && MaterialTheme.colorScheme.background == Color(0xff191817)) when (tool.color) {
+                            Blue -> Color(0xff232e40)
+                            Gold -> Color(0xff352d21)
+                            Red -> Color(0xff392725)
+                            else -> Color(0xff30283d)
+                        } else if (homeStyle) androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceContainerLow, tool.color, .12f) else MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 4.dp) {
                         Box {
                             Column(
                                 Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 10.dp),
@@ -414,6 +426,12 @@ private fun ToolGrid(items: List<Tool>, columns: Int, open: (Int) -> Unit, homeS
                                     shape = RoundedCornerShape(12.dp),
                                 ) {
                                     val tint = when {
+                                        homeStyle && MaterialTheme.colorScheme.background == Color(0xff191817) -> when (tool.color) {
+                                            Blue -> Color(0xff91b7f5)
+                                            Gold -> Color(0xffe9bd72)
+                                            Red -> Color(0xffff766c)
+                                            else -> Color(0xffc1a7f5)
+                                        }
                                         homeStyle && tool.color == Gold -> Color(0xff946000)
                                         homeStyle -> tool.color
                                         else -> MaterialTheme.colorScheme.onSurface
@@ -494,8 +512,9 @@ fun Dial(
 }
 
 @Composable
-fun Settings(vm: Workspace, connect: () -> Unit) {
+fun Settings(vm: Workspace, appearance: String, setAppearance: (String) -> Unit, connect: () -> Unit) {
     val c = LocalContext.current
+    Choice("Appearance", appearance, listOf("Light", "Dark", "System default"), setAppearance)
     Text(
         "App version   " +
             remember { c.packageManager.getPackageInfo(c.packageName, 0).versionName },
