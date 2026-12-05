@@ -8,7 +8,13 @@ permissions:
   contents: read
 jobs:
   browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     runs-on: ubuntu-latest
+    env:
+      BROWSER: ${{ matrix.browser }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -16,5 +22,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install playwright pillow pypdf
-      - run: python -m playwright install --with-deps chromium
+      - run: python -m playwright install --with-deps ${{ matrix.browser }}
       - run: python tests/website/smoke.py
