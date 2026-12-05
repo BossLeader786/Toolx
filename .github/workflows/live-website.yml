@@ -1,0 +1,28 @@
+name: Live website audit
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 3 * * 1'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify HTTPS and public routes
+        run: |
+          for route in / /privacy/ /robots.txt /sitemap.xml /images-to-pdf/ /merge-pdf/ /split-pdf/ /pdf-compressor/ /pdf-to-images/ /jpg-to-png/ /png-to-jpg/ /image-resize/ /protect-pdf/ /unlock-pdf/; do
+            curl --fail --silent --show-error --location --max-time 30 --proto '=https' --proto-redir '=https' -o /dev/null -w "%{http_code} %{time_total}s %{url_effective}\n" "https://toolx.live$route"
+          done
+          curl --fail --silent --show-error https://toolx.live/sitemap.xml | grep -q 'https://toolx.live/privacy/'
+      - name: Lighthouse mobile audit
+        run: npx --yes lighthouse@12.8.2 https://toolx.live/ --chrome-flags="--headless --no-sandbox" --output=html --output=json --output-path=./lighthouse --only-categories=performance,accessibility,best-practices,seo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-report
+          path: lighthouse*
