@@ -74,7 +74,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
             unavailable = crawl.locator("div.home-tool")
             expect(unavailable.locator(".home-tool-label")).to_have_text("Background Remover")
             expect(unavailable.locator(".home-tool-status")).to_have_text("Coming soon")
-            expect(crawl.locator(".home-privacy a")).to_have_attribute("href", "/privacy/")
+            expect(crawl.locator(".toolx-home .home-privacy")).to_have_count(0)
+            expect(crawl.locator('.site-footer a[href="/privacy/"]')).to_have_count(1)
 
             for width in (320, 390, 1440):
                 crawl.set_viewport_size({"width": width, "height": 844})
@@ -88,6 +89,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
                     assert len({(round(box["width"]), round(box["height"])) for box in bounds}) == 1
 
         if route not in ("/", "/privacy/"):
+            expect(crawl.get_by_role("link", name="Back to home")).to_have_attribute("href", "/")
+            expect(crawl.locator(".breadcrumb")).to_have_count(0)
+            assert "BreadcrumbList" in crawl.locator('script[type="application/ld+json"]').text_content()
             assert crawl.locator(".tool-guide ol li").count()>=3
             assert crawl.locator(".tool-guide ul a").count()>=2
     for route in ("/download/", "/404.html"):
@@ -128,10 +132,13 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
             link = touch_page.locator(selector).first
             link.tap()
             expect(link).to_have_css("text-decoration-line", "none")
-        expect(touch_page.locator(".home-privacy a")).to_have_css("text-decoration-line", "underline")
         touch_page.evaluate('document.removeEventListener("click", window.holdLink)')
         touch_page.locator(footer_selector).tap()
         expect(touch_page).to_have_url(base + "/privacy/")
+        touch_page.goto(base + "/split-pdf/")
+        expect(touch_page.locator(".tool-guide a").first).to_have_css("text-decoration-line", "underline")
+        touch_page.get_by_role("link", name="Back to home").tap()
+        expect(touch_page).to_have_url(base + "/")
         touch_page.close()
         print("PASS mouse hover, touch links, and keyboard focus", flush=True)
 

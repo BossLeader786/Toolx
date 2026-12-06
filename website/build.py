@@ -80,9 +80,13 @@ def tool_body(tool):
     steps = "".join(f"<li>{escape(step)}</li>" for step in tool["steps"])
     related = "".join(f'<li>{link(BY_SLUG[slug])}</li>' for slug in tool["related"])
     return f'''<div id="toolWorkspace" data-tool="{name}" data-group="{tool["group"]}">
-  <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><span aria-current="page">{name}</span></nav>
-  <h1>{name}</h1>
-  <p class="tool-intro">{intro}</p>
+  <div class="tool-heading">
+    <a class="tool-home-link" href="/" aria-label="Back to home">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+    <h1>{name}</h1>
+  </div>
+  <p>{intro}</p>
   <div id="toolControls">{controls}</div>
 </div>
 <div class="tool-guide">
