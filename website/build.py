@@ -93,9 +93,7 @@ def tool_body(tool):
 
 
 def files():
-    directory = "".join(f"<li>{link(tool)}</li>" for tool in TOOLS if not tool.get("android"))
-    home = template("home", apk_url=APK, tool_directory=(
-        f'<section class="tool-directory"><h2>Use a browser tool</h2><ul>{directory}</ul></section>'))
+    home = template("home", apk_url=APK)
     yield "index.html", page(
         "Free Online PDF & Image Tools | Toolx",
         "Merge, split and compress PDFs. Convert JPG, PNG and WebP files or resize images directly in your browser.",

@@ -59,6 +59,34 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         assert "noindex" not in crawl.locator('meta[name="robots"]').get_attribute("content")
         assert crawl.locator('meta[property="og:url"]').get_attribute("content")==url
         assert crawl.locator('meta[property="og:image"]').get_attribute("content")=="https://toolx.live/assets/social-card.png"
+        if route == "/":
+            expect(crawl.locator(".home-hero h1")).to_have_text("Free online PDF & image tools.")
+            expect(crawl.locator(".home-hero p")).to_have_text("Everyday files, made simple.")
+            for category, slugs in {
+                "pdf": ["images-to-pdf", "pdf-compressor", "merge-pdf", "split-pdf", "pdf-to-images", "protect-pdf"],
+                "image": ["jpg-to-png", "png-to-jpg", "image-resize"],
+            }.items():
+                section = crawl.locator(f".home-category-{category}")
+                assert section.locator(".home-tool[href]").evaluate_all(
+                    "(links) => links.map(link => link.getAttribute('href'))"
+                ) == [f"/{slug}/" for slug in slugs]
+            expect(crawl.locator(".home-tool svg")).to_have_count(10)
+            unavailable = crawl.locator("div.home-tool")
+            expect(unavailable.locator(".home-tool-label")).to_have_text("Background Remover")
+            expect(unavailable.locator(".home-tool-status")).to_have_text("Coming soon")
+            expect(crawl.locator(".home-privacy a")).to_have_attribute("href", "/privacy/")
+
+            for width in (320, 390, 1440):
+                crawl.set_viewport_size({"width": width, "height": 844})
+                assert crawl.evaluate("document.documentElement.scrollWidth === innerWidth"), width
+                for category, rows in (("pdf", 3), ("image", 2)):
+                    cards = crawl.locator(f".home-category-{category} .home-tool").all()
+                    bounds = [card.bounding_box() for card in cards]
+                    assert len(bounds) == 2 * rows
+                    assert len({box["x"] for box in bounds}) == 2, (width, category)
+                    assert len({box["y"] for box in bounds}) == rows, (width, category)
+                    assert len({(round(box["width"]), round(box["height"])) for box in bounds}) == 1
+
         if route not in ("/", "/privacy/"):
             assert crawl.locator(".tool-guide ol li").count()>=3
             assert crawl.locator(".tool-guide ul a").count()>=2

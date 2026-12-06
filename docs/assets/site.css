@@ -26,22 +26,6 @@ header svg {
   font-weight: 900;
   letter-spacing: -1.7px;
 }
-.hero {
-  margin: 8px 4% 16px;
-  background: #f5e5dc;
-  border-radius: 30px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  overflow: hidden;
-  position: relative;
-  min-height: 350px;
-}
-.copy {
-  flex: 1 1 230px;
-  padding: 40px 7%;
-  z-index: 2;
-}
 h1 {
   font-size: clamp(40px, 6vw, 68px);
   line-height: 1.04;
@@ -68,41 +52,10 @@ a {
   font-weight: bold;
   margin-top: 12px;
 }
-.visual {
-  flex: 1 1 210px;
-  position: relative;
-  min-height: 300px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.bento {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 13px;
-  margin: 0 4% 16px;
-}
-.panel {
-  border-radius: 26px;
-  padding: 25px;
-  overflow: hidden;
-  position: relative;
-  min-height: 230px;
-}
 h2 {
   font-size: 26px;
   letter-spacing: -0.9px;
   margin: 0 0 8px;
-}
-.panel p {
-  font-size: 12px;
-  margin: 0;
-}
-.panel svg {
-  display: block;
-  width: 100%;
-  height: 145px;
-  margin-top: 18px;
 }
 footer {
   padding: 20px 6%;
@@ -112,52 +65,8 @@ footer {
   color: #81736e;
 }
 @media (max-width: 450px) {
-  .panel {
-    padding: 17px;
-    min-height: 190px;
-  }
   h2 {
     font-size: 21px;
-  }
-  .panel svg {
-    height: 110px;
-  }
-}
-@media (max-width: 340px) {
-  .bento {
-    grid-template-columns: 1fr;
-  }
-}
-.privacy {
-  margin: 0 4% 20px;
-  background: #e8ede2;
-  border-radius: 26px;
-  padding: 25px;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 24px;
-}
-.privacy-copy {
-  flex: 1 1 230px;
-}
-.privacy-copy p {
-  font-size: 13px;
-  line-height: 1.7;
-  margin: 0;
-}
-.privacy-art {
-  flex: 0 1 145px;
-  margin: auto;
-}
-.privacy-art svg {
-  display: block;
-  max-width: 100%;
-  height: auto;
-}
-@media (max-width: 450px) {
-  .privacy {
-    padding: 17px;
   }
 }
 body {
@@ -173,15 +82,6 @@ header svg {
   font-weight: 800;
   letter-spacing: -1.6px;
 }
-.hero {
-  padding: 30px;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-.copy {
-  padding: 0;
-  flex: 1 1 230px;
-}
 h1 {
   font-size: clamp(32px, 5vw, 49px);
   line-height: 1.09;
@@ -189,12 +89,6 @@ h1 {
   font-weight: 750;
   text-wrap: balance;
   margin-bottom: 16px;
-}
-.visual {
-  flex: 1 1 180px;
-  max-width: 290px;
-  margin: auto;
-  min-height: 0;
 }
 .cta {
   transition:
@@ -217,34 +111,11 @@ footer a:focus-visible {
   outline: 2px solid #17477f;
   outline-offset: 4px;
 }
-.bento {
-  gap: 14px;
-  margin-bottom: 14px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.panel {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 24px;
-}
-.panel p {
-  min-height: 39px;
-}
-.panel svg {
-  margin-top: 12px;
-}
 h2 {
   font-size: 23px;
   line-height: 1.2;
   font-weight: 750;
   letter-spacing: -0.85px;
-}
-.privacy {
-  padding: 24px;
-}
-.privacy-copy p {
-  line-height: 1.65;
 }
 footer {
   padding: 25px 4%;
@@ -255,22 +126,8 @@ footer a:hover {
   color: #171715;
 }
 @media (max-width: 450px) {
-  .hero {
-    padding: 24px;
-  }
-  .panel {
-    padding: 17px;
-  }
   h2 {
     font-size: 20px;
-  }
-  .privacy {
-    padding: 20px;
-  }
-}
-@media (max-width: 340px) {
-  .bento {
-    grid-template-columns: 1fr;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -480,9 +337,6 @@ summary:focus-visible {
   }
 }
 
-main > .hero {
-  margin-top: 50px;
-}
 #closeTools {
   display: grid;
   place-items: center;
@@ -1048,9 +902,7 @@ main > .hero {
   margin-bottom: 16px;
 }
 .breadcrumb a,
-.tool-guide a,
-.tool-directory a,
-.privacy-copy a {
+.tool-guide a {
   color: #17477f;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -1081,17 +933,169 @@ main > .hero {
 .tool-guide ol {
   padding-left: 23px;
 }
-.tool-directory {
-  margin: 24px 4% 20px;
-  padding: 20px 25px;
-  border-radius: 26px;
-  background: #fffaf7;
+
+.toolx-home {
+  display: grid;
+  gap: clamp(16px, 3vw, 28px);
+  width: min(92%, 920px);
+  margin: clamp(18px, 4vw, 38px) auto 32px;
+  color: #494b50;
 }
-.tool-directory ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 22px;
-  list-style: none;
-  margin: 14px 0 0;
+.toolx-home h1,
+.toolx-home h2 {
+  color: #234b80;
+}
+.toolx-home h2 {
+  font-size: clamp(19px, 2.6vw, 25px);
+  letter-spacing: -0.025em;
+}
+.toolx-home a {
+  transition: none;
+}
+.toolx-home a:active {
+  transform: none;
+}
+.home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(8px, 2.5vw, 28px);
+  padding: clamp(15px, 4vw, 42px);
+  border-radius: 24px;
+  background: #f3e3da;
+}
+.home-hero h1 {
+  max-width: 12ch;
+  margin: 0 0 12px;
+  font-size: clamp(25px, 5.8vw, 54px);
+  line-height: 1.08;
+  letter-spacing: -0.05em;
+  text-wrap: initial;
+}
+.home-hero p {
+  margin: 0;
+  color: #85756c;
+  font-size: clamp(19px, 2.4vw, 22px);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.home-hero-art {
+  display: block;
+  width: min(100%, 302px);
+  justify-self: center;
+}
+.home-category {
+  border-radius: 24px;
+  padding: clamp(14px, 2.8vw, 24px);
+}
+.home-category h2 {
+  margin: 0 0 13px;
+}
+.home-category-pdf {
+  background: #e1e7f1;
+}
+.home-category-image {
+  background: #efdfd5;
+}
+.home-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 148px;
+  gap: 10px;
+  margin: 0;
   padding: 0;
+  list-style: none;
+}
+.home-tool {
+  display: grid;
+  grid-template-rows: 88px 32px 14px;
+  justify-items: center;
+  align-content: center;
+  height: 100%;
+  padding: 4px 6px;
+  border-radius: 16px;
+  text-align: center;
+  color: #494b50;
+}
+.home-category-pdf .home-tool {
+  background: #f2f5fa;
+}
+.home-category-image .home-tool {
+  background: #faf0e9;
+}
+.home-tool svg {
+  display: block;
+  width: min(100%, 112px);
+  height: 88px;
+}
+.home-tool-label {
+  align-self: center;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.14;
+}
+.home-tool-status {
+  font-size: 11px;
+  line-height: 14px;
+}
+a.home-tool:hover .home-tool-label,
+a.home-tool:focus-visible .home-tool-label {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.home-android {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 100px);
+  gap: 12px;
+  align-items: center;
+  padding: clamp(14px, 3vw, 22px) clamp(16px, 4vw, 34px);
+  border-radius: 24px;
+  background: #f1e8d1;
+}
+.home-android h2 {
+  margin: 0 0 10px;
+}
+.home-android svg {
+  display: block;
+  width: 100%;
+}
+.home-apk {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: #cc3029;
+  color: #fff5f0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.home-apk:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.home-privacy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 3px 8px 0;
+}
+.home-privacy svg {
+  width: 35px;
+  height: 35px;
+  flex: none;
+}
+.home-privacy h2 {
+  margin: 0 0 1px;
+  color: #494b50;
+  font-size: 17px;
+}
+.home-privacy a {
+  display: inline-block;
+  padding: 3px 0 6px;
+  color: #234b80;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
