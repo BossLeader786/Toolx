@@ -74,7 +74,7 @@ def tool_body(tool):
     intro = escape(tool["description"])
     android = tool.get("android")
     controls = (
-        f'<a class="cta" href="{APK}">Download for Android ↓</a>' if android
+        f'<a class="cta" href="{APK}" target="toolx-apk-download">Download for Android ↓</a>' if android
         else '<noscript>Enable JavaScript to process files in your browser.</noscript>'
     )
     steps = "".join(f"<li>{escape(step)}</li>" for step in tool["steps"])

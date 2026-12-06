@@ -69,6 +69,33 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     crawl.close()
     print("PASS sitemap, metadata and tool content without JavaScript",flush=True)
 
+    apk_url="https://github.com/BossLeader786/Toolx/releases/latest/download/Toolx.apk"
+    apk_context=browser.new_context(accept_downloads=True,viewport={"width":390,"height":844})
+    apk_context.route(apk_url, lambda route: route.fulfill(
+        status=200,
+        headers={
+            "Content-Type": "application/vnd.android.package-archive",
+            "Content-Disposition": 'attachment; filename="Toolx.apk"',
+        },
+        body=b"APK download fixture",
+    ))
+    apk_page=apk_context.new_page()
+    for route in ("/", "/protect-pdf/", "/unlock-pdf/"):
+        address=base+route
+        apk_page.goto(address)
+        links=apk_page.locator('a[target="toolx-apk-download"]')
+        assert links.count()==2, route
+        for link in links.all():
+            assert link.get_attribute("href")==apk_url
+            with apk_page.expect_download() as event:
+                link.click()
+            result=event.value
+            assert result.suggested_filename=="Toolx.apk"
+            assert result.path().read_bytes()==b"APK download fixture"
+            assert apk_page.url==address and len(apk_context.pages)==1, route
+    apk_context.close()
+    print("PASS APK download keeps the original page and opens no tab",flush=True)
+
     for viewport in [{"width":390,"height":844},{"width":1440,"height":900}]:
         page=browser.new_page(viewport=viewport,accept_downloads=True)
         errors=[]
