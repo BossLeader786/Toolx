@@ -97,6 +97,44 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     crawl.close()
     print("PASS sitemap, metadata and tool content without JavaScript",flush=True)
 
+    if browser.browser_type.name == "chromium":
+        footer_selector = '.footer-bottom a[href="/privacy/"]'
+        hover_links = (footer_selector, ".home-tool-label", ".home-apk")
+        mouse_page = browser.new_page()
+        mouse_page.goto(base + "/")
+        assert mouse_page.evaluate('matchMedia("(hover: hover) and (pointer: fine)").matches')
+        for selector in hover_links:
+            link = mouse_page.locator(selector).first
+            link.hover()
+            expect(link).to_have_css("text-decoration-line", "underline")
+        mouse_page.mouse.move(0, 0)
+        mouse_page.locator(".footer-bottom span").evaluate(
+            "(label) => { label.tabIndex = -1; label.focus(); }"
+        )
+        mouse_page.keyboard.press("Tab")
+        focused = mouse_page.locator(footer_selector)
+        expect(focused).to_be_focused()
+        expect(focused).to_have_css("outline-style", "solid")
+        mouse_page.close()
+
+        touch_page = browser.new_page(has_touch=True, viewport={"width": 390, "height": 844})
+        touch_page.goto(base + "/")
+        assert touch_page.evaluate('matchMedia("(hover: none) and (pointer: coarse)").matches')
+        touch_page.evaluate("""() => {
+            window.holdLink = (event) => event.preventDefault();
+            document.addEventListener("click", window.holdLink);
+        }""")
+        for selector in hover_links:
+            link = touch_page.locator(selector).first
+            link.tap()
+            expect(link).to_have_css("text-decoration-line", "none")
+        expect(touch_page.locator(".home-privacy a")).to_have_css("text-decoration-line", "underline")
+        touch_page.evaluate('document.removeEventListener("click", window.holdLink)')
+        touch_page.locator(footer_selector).tap()
+        expect(touch_page).to_have_url(base + "/privacy/")
+        touch_page.close()
+        print("PASS mouse hover, touch links, and keyboard focus", flush=True)
+
     # WebKit handles native attachment responses differently from fulfilled routes.
     apk_url="https://github.com/BossLeader786/Toolx/releases/latest/download/Toolx.apk"
     apk_bytes=b"APK download fixture"

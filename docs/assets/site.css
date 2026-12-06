@@ -122,9 +122,6 @@ footer {
   font-size: 12px;
   font-weight: 500;
 }
-footer a:hover {
-  color: #171715;
-}
 @media (max-width: 450px) {
   h2 {
     font-size: 20px;
@@ -836,10 +833,6 @@ summary:focus-visible {
   line-height: 1.5;
   color: #d0d0d7;
 }
-.site-footer a:hover {
-  text-decoration: underline;
-  color: white;
-}
 .site-footer .footer-android {
   display: flex;
   flex-direction: column;
@@ -1038,7 +1031,6 @@ summary:focus-visible {
   font-size: 11px;
   line-height: 14px;
 }
-a.home-tool:hover .home-tool-label,
 a.home-tool:focus-visible .home-tool-label {
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -1070,10 +1062,6 @@ a.home-tool:focus-visible .home-tool-label {
   font-size: 14px;
   font-weight: 650;
 }
-.home-apk:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .home-privacy {
   display: flex;
   align-items: center;
@@ -1098,4 +1086,19 @@ a.home-tool:focus-visible .home-tool-label {
   font-size: 14px;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  footer a:hover {
+    color: #171715;
+  }
+  .site-footer a:hover {
+    text-decoration: underline;
+    color: white;
+  }
+  a.home-tool:hover .home-tool-label,
+  .home-apk:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
