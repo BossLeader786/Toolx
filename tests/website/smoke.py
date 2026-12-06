@@ -2,7 +2,7 @@ import io, threading, tempfile, os, subprocess, sys
 from xml.etree import ElementTree
 from pathlib import Path
 from functools import partial
-from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer, SimpleHTTPRequestHandler
 from playwright.sync_api import expect, sync_playwright
 from PIL import Image
 from pypdf import PdfReader, PdfWriter
@@ -69,31 +69,72 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     crawl.close()
     print("PASS sitemap, metadata and tool content without JavaScript",flush=True)
 
+    # WebKit handles native attachment responses differently from fulfilled routes.
     apk_url="https://github.com/BossLeader786/Toolx/releases/latest/download/Toolx.apk"
-    apk_context=browser.new_context(accept_downloads=True,viewport={"width":390,"height":844})
-    apk_context.route(apk_url, lambda route: route.fulfill(
-        status=200,
-        headers={
-            "Content-Type": "application/vnd.android.package-archive",
-            "Content-Disposition": 'attachment; filename="Toolx.apk"',
-        },
-        body=b"APK download fixture",
-    ))
-    apk_page=apk_context.new_page()
-    for route in ("/", "/protect-pdf/", "/unlock-pdf/"):
-        address=base+route
-        apk_page.goto(address)
-        links=apk_page.locator('a[target="toolx-apk-download"]')
-        assert links.count()==2, route
-        for link in links.all():
-            assert link.get_attribute("href")==apk_url
-            with apk_page.expect_download() as event:
-                link.click()
-            result=event.value
-            assert result.suggested_filename=="Toolx.apk"
-            assert result.path().read_bytes()==b"APK download fixture"
-            assert apk_page.url==address and len(apk_context.pages)==1, route
-    apk_context.close()
+    apk_bytes=b"APK download fixture"
+
+    class ApkReleaseHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path=="/latest/Toolx.apk":
+                self.send_response(302)
+                self.send_header("Location","/release/Toolx.apk")
+                self.end_headers()
+                return
+            if self.path!="/release/Toolx.apk":
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type","application/vnd.android.package-archive")
+            self.send_header("Content-Disposition",'attachment; filename="Toolx.apk"')
+            self.send_header("Content-Length",str(len(apk_bytes)))
+            self.end_headers()
+            self.wfile.write(apk_bytes)
+
+    with ThreadingHTTPServer(("127.0.0.1",0),ApkReleaseHandler) as apk_server:
+        threading.Thread(target=apk_server.serve_forever,daemon=True).start()
+        apk_origin=f"http://127.0.0.1:{apk_server.server_port}"
+        fake_apk=apk_origin+"/latest/Toolx.apk"
+
+        routes=("/", "/protect-pdf/", "/unlock-pdf/")
+
+        class ApkPageHandler(SimpleHTTPRequestHandler):
+            def do_GET(self):
+                if self.path not in routes:
+                    super().do_GET()
+                    return
+                html=(root/self.path.lstrip("/")/"index.html").read_text()
+                assert apk_url in html
+                body=html.replace(apk_url,fake_apk).replace(
+                    "frame-src ", "frame-src "+apk_origin+" "
+                ).encode()
+                self.send_response(200)
+                self.send_header("Content-Type","text/html; charset=utf-8")
+                self.send_header("Content-Length",str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        handler=partial(ApkPageHandler,directory=str(root))
+        with ThreadingHTTPServer(("127.0.0.1",0),handler) as apk_pages:
+            threading.Thread(target=apk_pages.serve_forever,daemon=True).start()
+            apk_context=browser.new_context(accept_downloads=True,viewport={"width":390,"height":844})
+            apk_page=apk_context.new_page()
+            apk_page.on("console",lambda message: print("APK BROWSER",message.type,message.text,flush=True))
+            for route in routes:
+                address=f"http://127.0.0.1:{apk_pages.server_port}"+route
+                apk_page.goto(address)
+                links=apk_page.locator('a[target="toolx-apk-download"]')
+                assert links.count()==2, route
+                for link in links.all():
+                    assert link.get_attribute("href")==fake_apk
+                    with apk_page.expect_download(timeout=10000) as event:
+                        link.click()
+                    result=event.value
+                    assert result.suggested_filename=="Toolx.apk"
+                    assert result.path().read_bytes()==apk_bytes
+                    assert apk_page.url==address and len(apk_context.pages)==1, route
+            apk_context.close()
+            apk_pages.shutdown()
+        apk_server.shutdown()
     print("PASS APK download keeps the original page and opens no tab",flush=True)
 
     for viewport in [{"width":390,"height":844},{"width":1440,"height":900}]:
