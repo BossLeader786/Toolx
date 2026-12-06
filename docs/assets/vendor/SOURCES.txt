@@ -1,0 +1,13 @@
+Toolx serves these upstream npm release files locally. Both engines are
+loaded only when their tools are used. Preserve the included license files.
+
+pdf-lib@1.17.1
+  npm archive integrity:
+  sha512-V/mpyJAoTsN4cnP31vc0wfNA1+p20evqqnap0KLoRUN0Yk/p3wN52DOEsL4oBFcLdb76hlpKPtzJIgo67j/XLw==
+  dist/pdf-lib.esm.min.js is served as pdf-lib.min.mjs.
+
+pdfjs-dist@4.10.38
+  npm archive integrity:
+  sha512-/Y3fcFrXEAsMjJXeL9J8+ZG9U01LbuWaYypvDW2ycW1jL269L3js3DVBjDJ0Up9Np1uqDXsDrRihHANhZOlwdQ==
+  build/pdf.min.mjs, build/pdf.worker.min.mjs, cmaps/, and standard_fonts/
+  are served with the matching version and licenses.

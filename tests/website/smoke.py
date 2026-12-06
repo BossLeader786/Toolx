@@ -2,7 +2,7 @@ import io, threading, tempfile, os
 from pathlib import Path
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 from PIL import Image
 from pypdf import PdfReader
 root=Path(__file__).resolve().parents[2]/"docs"
@@ -21,7 +21,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     for viewport in [{"width":390,"height":844},{"width":1440,"height":900}]:
         page=browser.new_page(viewport=viewport,accept_downloads=True)
         errors=[]
+        offsite=[]
+        violations=[]
+        page.on("request", lambda request: offsite.append(request.url) if request.url.startswith(("http:", "https:")) and not request.url.startswith(base + "/") else None)
         page.on("pageerror",lambda e:errors.append(str(e)))
+        page.on("console", lambda message: violations.append(message.text) if message.type == "error" and "Content Security Policy" in message.text else None)
         page.on("console",lambda m:print("BROWSER",m.type,m.text,flush=True))
         for slug in ["","images-to-pdf","merge-pdf","split-pdf","pdf-compressor","pdf-to-images","jpg-to-png","png-to-jpg","image-resize","protect-pdf","unlock-pdf","privacy"]:
             response=page.goto(base+"/"+(slug+"/" if slug else ""))
@@ -37,7 +41,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
             page.goto(base+"/"+slug+"/")
             page.locator("#localFile").set_input_files([str(x) for x in files])
             if slug=="image-resize": page.locator("select").select_option("50%")
-            page.wait_for_function("!document.querySelector('.process').disabled")
+            expect(page.locator(".process")).to_be_enabled()
             page.locator(".process").click()
             try: page.wait_for_url("**/download/?id=*",timeout=60000)
             except Exception: raise AssertionError(slug+": "+str(page.evaluate("({url:location.href,hidden:document.querySelector(\'#toolWorkspace\')?.hidden, hint:document.querySelector(\'.hint\')?.textContent, loading:document.querySelector(\'.tx-stage\')?.textContent, files:document.querySelector(\'#localFile\')?.files.length, disabled:document.querySelector(\'.process\')?.disabled})"))+" errors="+str(errors))
@@ -62,9 +66,107 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
             payload={"name":filename,"mimeType":"application/octet-stream","buffer":b"invalid file"}
             page.locator("#localFile").set_input_files([payload,payload] if slug=="merge-pdf" else payload)
             page.locator(".process").click()
-            page.wait_for_function("document.querySelector('.hint').textContent.includes('valid')")
+            expect(page.locator(".hint")).to_contain_text("valid")
             assert page.locator(".process").is_enabled()
             print("PASS invalid input",slug,flush=True)
         assert not errors,errors
+        assert not offsite,offsite
+        assert not violations,violations
         page.close()
+    # Two results can coexist in one profile, and expiry removes the old files
+    # during a normal site visit without reopening either download link.
+    context=browser.new_context()
+    first=context.new_page()
+    first.clock.install()
+    second=context.new_page()
+    for tab, source in [(first, jpg), (second, png)]:
+        slug="jpg-to-png" if source == jpg else "png-to-jpg"
+        tab.goto(base + "/" + slug + "/")
+        tab.locator("#localFile").set_input_files(str(source))
+        tab.locator(".process").click()
+        tab.wait_for_url("**/download/?id=*")
+        expect(tab.locator("a[download]")).to_be_visible()
+    first.reload()
+    expect(first.locator("a[download]")).to_have_attribute("download", "sample.png")
+    expect(second.locator("a[download]")).to_have_attribute("download", "sample.jpg")
+    first.clock.fast_forward(3_605_000)
+    expect(first.locator("#downloadStage h1")).to_have_text("This download has expired")
+    expect(first.locator("a[download]")).to_have_count(0)
+    first.goto(base + "/")
+    assert first.evaluate("""async () => {
+        const { pruneExpiredResults } = await import('/assets/result-store.js');
+        return (await pruneExpiredResults()) === Infinity;
+    }""")
+    print("PASS independent downloads and background expiry", flush=True)
+    context.close()
+
+    # A result created by the previous site remains downloadable after migration.
+    legacy=browser.new_page()
+    legacy.route(base + "/old-result-fixture", lambda route: route.fulfill(
+        content_type="text/html", body="<title>Legacy result fixture</title>",
+    ))
+    legacy.goto(base + "/old-result-fixture")
+    legacy_id=legacy.evaluate("""async () => {
+        const id = crypto.randomUUID();
+        const database = await new Promise((resolve, reject) => {
+            const request = indexedDB.open("toolx-results", 1);
+            request.onupgradeneeded = () => request.result.createObjectStore("results");
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        await new Promise((resolve, reject) => {
+            const tx = database.transaction("results", "readwrite");
+            tx.oncomplete = resolve;
+            tx.onabort = () => reject(tx.error);
+            tx.objectStore("results").put({
+                created: Date.now(),
+                tool: "JPG to PNG",
+                outputs: [{ name: "legacy.png", type: "image/png", bytes: new ArrayBuffer(8) }],
+            }, id);
+        });
+        database.close();
+        return id;
+    }""")
+    legacy.goto(base + "/download/?id=" + legacy_id)
+    expect(legacy.locator("a[download]")).to_have_attribute("download", "legacy.png")
+    legacy.close()
+    print("PASS legacy IndexedDB migration", flush=True)
+
+    # Hold a real worker open so the test can check both termination paths.
+    page=browser.new_page()
+    page.clock.install()
+    page.add_init_script("""{
+        window.stoppedWorkers = 0;
+        const terminate = Worker.prototype.terminate;
+        Worker.prototype.terminate = function () {
+            window.stoppedWorkers++;
+            return terminate.call(this);
+        };
+    }""")
+    page.route("**/assets/processor-worker.js", lambda route: route.fulfill(
+        content_type="application/javascript",
+        body="self.onmessage = () => self.postMessage({ progress: 'Worker processing' });",
+    ))
+    page.goto(base + "/merge-pdf/")
+    page.locator("#localFile").set_input_files([str(pdf), str(pdf)])
+    page.locator(".process").click()
+    expect(page.get_by_role("status")).to_have_text("Worker processing")
+    page.get_by_role("button", name="Cancel", exact=True).click()
+    expect(page.locator(".hint")).to_have_text("Processing cancelled.")
+    assert page.evaluate("window.stoppedWorkers") == 1
+    page.locator(".process").click()
+    expect(page.get_by_role("status")).to_have_text("Worker processing")
+    page.clock.fast_forward(45_001)
+    expect(page.locator(".hint")).to_contain_text("Processing timed out.")
+    assert page.evaluate("window.stoppedWorkers") == 2
+    expect(page.locator(".process")).to_be_enabled()
+    assert page.evaluate("""async () => {
+        const { pruneExpiredResults } = await import('/assets/result-store.js');
+        return (await pruneExpiredResults()) === Infinity;
+    }""")
+    page.unroute("**/assets/processor-worker.js")
+    page.locator(".process").click()
+    page.wait_for_url("**/download/?id=*")
+    expect(page.locator("a[download]")).to_have_attribute("download", "merged.pdf")
+    print("PASS cancellation, timeout, and retry", flush=True)
     browser.close()

@@ -1,15 +1,245 @@
+import { encodeImage, imageOutput } from "./image-processing.js";
 
-window.toolxProcess=async function(n,files,options,password,status){
-if(!files.length||files.length>50)throw Error('Select between 1 and 50 files.');if(files.some(f=>f.size>50*1024*1024)||files.reduce((a,f)=>a+f.size,0)>100*1024*1024)throw Error('File limit: 50 MB per file, 100 MB total.');const imageTool=['JPG to PNG','PNG to JPG','Image Resize','Images to PDF'].includes(n);for(const f of files){const h=new Uint8Array(await f.slice(0,1024).arrayBuffer());const jpg=h[0]===255&&h[1]===216&&h[2]===255;const png=[137,80,78,71,13,10,26,10].every((v,i)=>h[i]===v);const webp=String.fromCharCode(...h.slice(0,4))==='RIFF'&&String.fromCharCode(...h.slice(8,12))==='WEBP';if(imageTool){if(!(jpg||png||webp)||(n==='JPG to PNG'&&!jpg)||(n==='PNG to JPG'&&!png))throw Error('Choose a valid image in the supported format.')}else if(!new TextDecoder().decode(h).includes('%PDF-'))throw Error('Choose a valid PDF file.');}const base=files[0].name.replace(/\.[^.]+$/,'');
-const output=(data,name,type)=>({blob:new Blob([data],{type}),name});
-const canvasBlob=(c,type,q)=>new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('Image encoding failed')),type,q));
-async function imageCanvas(file,scale=1,white=false){let bitmap;try{if(typeof createImageBitmap==='function')bitmap=await createImageBitmap(file)}catch{}if(!bitmap){const url=URL.createObjectURL(file);try{bitmap=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('This image is damaged or unsupported.'));img.src=url})}finally{URL.revokeObjectURL(url)}}try{if(bitmap.width*bitmap.height>24000000)throw Error('Image exceeds 24 megapixels.');const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bitmap.width*scale));c.height=Math.max(1,Math.round(bitmap.height*scale));const ctx=c.getContext('2d');if(white){ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height)}ctx.drawImage(bitmap,0,0,c.width,c.height);return c}finally{bitmap.close?.()}}
-if(['JPG to PNG','PNG to JPG','Image Resize'].includes(n)){const png=n==='JPG to PNG'||(n==='Image Resize'&&files[0].type==='image/png');const type=png?'image/png':'image/jpeg';const c=await imageCanvas(files[0],n==='Image Resize'?parseInt(options[0])/100:1,!png);try{return [{blob:await canvasBlob(c,type,.95),name:base+(n==='Image Resize'?'-resized':'')+(png?'.png':'.jpg')}]}finally{c.width=c.height=0}}
-if(n==='Protect PDF'||n==='Unlock PDF'){throw Error('PDF encryption engine is not available yet. Use the Toolx Android app for this operation.')}
-const {PDFDocument}=await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
-const out=await PDFDocument.create();
-if(n==='Images to PDF'){for(let i=0;i<files.length;i++){status('Processing image '+(i+1)+' of '+files.length);const c=await imageCanvas(files[i],1,true);let im;try{im=await out.embedJpg(await (await canvasBlob(c,'image/jpeg',.95)).arrayBuffer())}finally{c.width=c.height=0}let size=({A4:[595.28,841.89],A3:[841.89,1190.55],Letter:[612,792]})[options[0]]||[im.width,im.height];if(options[1]==='Landscape'||(options[1]==='Auto'&&im.width>im.height))size=[Math.max(...size),Math.min(...size)];else if(options[1]==='Portrait')size=[Math.min(...size),Math.max(...size)];const p=out.addPage(size),r=Math.min(size[0]/im.width,size[1]/im.height);p.drawImage(im,{x:(size[0]-im.width*r)/2,y:(size[1]-im.height*r)/2,width:im.width*r,height:im.height*r})}return [output(await out.save(),base+'.pdf','application/pdf')]}
-if(n==='Merge PDF'){if(files.length<2)throw Error('Select at least two PDF files.');for(const f of files){const d=await PDFDocument.load(await f.arrayBuffer());if(out.getPageCount()+d.getPageCount()>200)throw Error('Merged PDF limit: 200 pages.');for(const p of await out.copyPages(d,d.getPageIndices()))out.addPage(p)}return [output(await out.save(),'merged.pdf','application/pdf')]}
-if(n==='Split PDF'){const d=await PDFDocument.load(await files[0].arrayBuffer());if(d.getPageCount()>200)throw Error('PDF limit: 200 pages.');const results=[];if(options[0]==='Page range'){const m=options[1].trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);if(!m)throw Error('Enter a page range, for example 2-5.');const a=+m[1],b=+(m[2]||m[1]);if(a<1||b<a||b>d.getPageCount())throw Error('Page range is outside the document.');for(const p of await out.copyPages(d,Array.from({length:b-a+1},(_,i)=>a+i-1)))out.addPage(p);return [output(await out.save(),base+'-'+a+'-'+b+'.pdf','application/pdf')]}for(let i=0;i<d.getPageCount();i++){const single=await PDFDocument.create();single.addPage((await single.copyPages(d,[i]))[0]);results.push(output(await single.save(),base+'-'+(i+1)+'.pdf','application/pdf'))}return results}
-const pdfjs=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';const d=await pdfjs.getDocument({data:new Uint8Array(await files[0].arrayBuffer()),isEvalSupported:false}).promise;const results=[];try{if(d.numPages>200)throw Error('PDF limit: 200 pages.');for(let i=1;i<=d.numPages;i++){status('Processing page '+i+' of '+d.numPages);const page=await d.getPage(i);const original=page.getViewport({scale:1});const scale=n==='PDF to Images'?2:({Low:1.7,Medium:1.25,High:.85}[options[0]]||1.25);const v=page.getViewport({scale:Math.min(scale,Math.sqrt(12000000/(original.width*original.height)),8192/Math.max(original.width,original.height))});const c=document.createElement('canvas');c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);await page.render({canvasContext:c.getContext('2d'),viewport:v,background:'white'}).promise;const blob=await canvasBlob(c,'image/jpeg',n==='PDF to Images'?.95:({Low:.85,Medium:.65,High:.45}[options[0]]||.65));if(n==='PDF to Images'){if(results.reduce((a,o)=>a+o.blob.size,0)+blob.size>100*1024*1024)throw Error('Output exceeds 100 MB. Split the PDF first.');results.push({blob,name:base+'-'+i+'.jpg'})}else{const im=await out.embedJpg(await blob.arrayBuffer());out.addPage([original.width,original.height]).drawImage(im,{x:0,y:0,width:original.width,height:original.height})}c.width=c.height=0;page.cleanup()}if(n==='PDF to Images')return results;const bytes=await out.save();if(bytes.length>=files[0].size)throw Error('Compression did not reduce this file. Original file retained.');return [output(bytes,base+'-compressed.pdf','application/pdf')]}finally{await d.destroy()}
-};
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 100 * 1024 * 1024;
+const MAX_PAGES = 200;
+const IMAGE_TOOLS = [
+  "JPG to PNG",
+  "PNG to JPG",
+  "Image Resize",
+  "Images to PDF",
+];
+const PDFJS = new URL("./vendor/pdfjs-4.10.38/", import.meta.url);
+
+function runWorker(input, signal, progress) {
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(
+      new URL("./processor-worker.js", import.meta.url),
+      { type: "module" },
+    );
+    const finish = (callback, result) => {
+      signal.removeEventListener("abort", abort);
+      worker.terminate();
+      callback(result);
+    };
+    const abort = () => finish(reject, signal.reason);
+    signal.addEventListener("abort", abort, { once: true });
+    worker.onmessage = ({ data }) => {
+      if (data.progress) progress(data.progress);
+      else if (data.error) finish(reject, new Error(data.error));
+      else finish(resolve, data.outputs);
+    };
+    worker.onerror = (event) => {
+      event.preventDefault();
+      finish(
+        reject,
+        new Error(
+          "Couldn't start file processing. Reload the page and try again.",
+        ),
+      );
+    };
+    worker.onmessageerror = () =>
+      finish(reject, new Error("Couldn't read the processed files."));
+    try {
+      worker.postMessage(input);
+    } catch (error) {
+      finish(reject, error);
+    }
+  });
+}
+
+async function renderPdf(tool, file, options, signal, progress) {
+  const pdfjs = await import(new URL("pdf.min.mjs", PDFJS).href);
+  const data = new Uint8Array(await file.arrayBuffer());
+  signal.throwIfAborted();
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+    "pdf.worker.min.mjs",
+    PDFJS,
+  ).href;
+  const task = pdfjs.getDocument({
+    data,
+    cMapUrl: new URL("cmaps/", PDFJS).href,
+    cMapPacked: true,
+    standardFontDataUrl: new URL("standard_fonts/", PDFJS).href,
+    isEvalSupported: false,
+    canvasMaxAreaInBytes: 48_000_000,
+  });
+
+  let render;
+  let cleanup;
+  const destroy = () =>
+    (cleanup ??= task.destroy().catch((error) => {
+      if (!signal.aborted)
+        console.warn("Could not release PDF resources.", error);
+    }));
+  const abort = () => {
+    render?.cancel();
+    void destroy();
+  };
+  signal.addEventListener("abort", abort, { once: true });
+  const results = [];
+  let outputBytes = 0;
+  const compression = {
+    Low: { scale: 1.7, quality: 0.85 },
+    Medium: { scale: 1.25, quality: 0.65 },
+    High: { scale: 0.85, quality: 0.45 },
+  };
+  const { scale, quality } =
+    tool === "PDF to Images"
+      ? { scale: 2, quality: 0.95 }
+      : (compression[options[0]] ?? compression.Medium);
+  try {
+    const documentPdf = await task.promise;
+    if (!documentPdf.numPages || documentPdf.numPages > MAX_PAGES)
+      throw new Error("PDF limit: 200 pages.");
+    for (let number = 1; number <= documentPdf.numPages; number++) {
+      signal.throwIfAborted();
+      progress(`Processing page ${number} of ${documentPdf.numPages}`);
+      const page = await documentPdf.getPage(number);
+      signal.throwIfAborted();
+      const original = page.getViewport({ scale: 1 });
+      if (
+        !Number.isFinite(original.width * original.height) ||
+        original.width <= 0 ||
+        original.height <= 0
+      ) {
+        throw new Error("The PDF contains an invalid page size.");
+      }
+      const viewport = page.getViewport({
+        scale: Math.min(
+          scale,
+          Math.sqrt(12_000_000 / (original.width * original.height)),
+          8192 / Math.max(original.width, original.height),
+        ),
+      });
+      const canvas = document.createElement("canvas");
+      try {
+        canvas.width = Math.max(1, Math.ceil(viewport.width));
+        canvas.height = Math.max(1, Math.ceil(viewport.height));
+        const context = canvas.getContext("2d", { alpha: false });
+        if (!context) throw new Error("Could not allocate a PDF page canvas.");
+        render = page.render({
+          canvasContext: context,
+          viewport,
+          background: "white",
+        });
+        await render.promise;
+        render = null;
+        signal.throwIfAborted();
+        const blob = await new Promise((resolve, reject) => {
+          canvas.toBlob(
+            (value) =>
+              value
+                ? resolve(value)
+                : reject(new Error("PDF page encoding failed.")),
+            "image/jpeg",
+            quality,
+          );
+        });
+        signal.throwIfAborted();
+        outputBytes += blob.size;
+        if (outputBytes > MAX_TOTAL_BYTES)
+          throw new Error("Output exceeds 100 MB. Split the PDF first.");
+        results.push({ blob, width: original.width, height: original.height });
+      } finally {
+        render = null;
+        canvas.width = canvas.height = 0;
+        if (!signal.aborted) page.cleanup();
+      }
+    }
+    return results;
+  } catch (error) {
+    signal.throwIfAborted();
+    throw error;
+  } finally {
+    signal.removeEventListener("abort", abort);
+    await destroy();
+  }
+}
+
+async function imagesOnPage(tool, files, scale, signal, progress) {
+  if (tool !== "Images to PDF") {
+    const image = await encodeImage(files[0], tool, scale, signal);
+    if (image.blob.size > MAX_TOTAL_BYTES)
+      throw new Error("Output exceeds 100 MB.");
+    return [imageOutput(tool, files[0], image)];
+  }
+  let bytes = 0;
+  const pages = [];
+  for (const file of files) {
+    progress(`Processing image ${pages.length + 1} of ${files.length}`);
+    const page = await encodeImage(file, tool, 1, signal);
+    bytes += page.blob.size;
+    if (bytes > MAX_TOTAL_BYTES)
+      throw new Error("Output exceeds 100 MB. Try fewer images.");
+    pages.push(page);
+  }
+  return pages;
+}
+
+export async function processFiles(tool, files, options, signal, progress) {
+  signal.throwIfAborted();
+  if (!files.length || files.length > 50)
+    throw new Error("Select between 1 and 50 files.");
+  if (
+    files.some((file) => file.size > MAX_FILE_BYTES) ||
+    files.reduce((bytes, file) => bytes + file.size, 0) > MAX_TOTAL_BYTES
+  ) {
+    throw new Error("File limit: 50 MB per file, 100 MB total.");
+  }
+  if (tool === "Merge PDF" && files.length < 2)
+    throw new Error("Select at least two PDF files.");
+
+  const name = files[0].name.replace(/\.[^.]+$/, "");
+  if (IMAGE_TOOLS.includes(tool)) {
+    const scale =
+      tool === "Image Resize" ? Number.parseInt(options[0], 10) / 100 : 1;
+    const input = { tool, files, options, scale, name: name + ".pdf" };
+    if (
+      typeof OffscreenCanvas === "function" &&
+      typeof createImageBitmap === "function"
+    ) {
+      const outputs = await runWorker(input, signal, progress);
+      if (outputs) return outputs;
+    }
+    // Browsers with no worker image decoding still use a bounded native canvas.
+    const pages = await imagesOnPage(
+      tool,
+      files,
+      options,
+      scale,
+      signal,
+      progress,
+    );
+    if (tool !== "Images to PDF") return pages;
+    return runWorker({ ...input, pages, files: undefined }, signal, progress);
+  }
+
+  for (const file of files) {
+    signal.throwIfAborted();
+    const header = await file.slice(0, 1024).text();
+    if (!header.includes("%PDF-")) throw new Error("Choose a valid PDF file.");
+  }
+  if (tool === "PDF to Images" || tool === "PDF Compressor") {
+    const pages = await renderPdf(tool, files[0], options, signal, progress);
+    if (tool === "PDF to Images") {
+      return pages.map(({ blob }, index) => ({
+        blob,
+        name: `${name}-${index + 1}.jpg`,
+      }));
+    }
+    const outputs = await runWorker(
+      { tool, pages, name: name + "-compressed.pdf" },
+      signal,
+      progress,
+    );
+    if (outputs[0].blob.size >= files[0].size) {
+      throw new Error(
+        "Compression did not reduce this file. Original file retained.",
+      );
+    }
+    return outputs;
+  }
+  return runWorker({ tool, files, options, name }, signal, progress);
+}
