@@ -184,7 +184,7 @@ import { saveResult, startResultCleanup } from "./result-store.js";
         );
       }, 45_000);
       try {
-        const { processFiles } = await import("./engine.js");
+        const { processFiles } = await import("./engine.js?v=2");
         const outputs = await processFiles(
           n,
           files,
