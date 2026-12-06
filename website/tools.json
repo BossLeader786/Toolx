@@ -1,0 +1,82 @@
+[
+  {
+    "slug": "images-to-pdf", "name": "Images to PDF", "group": "PDF",
+    "title": "Convert Images to PDF Online",
+    "description": "Combine JPG, PNG or WebP images into one PDF. Choose the page size and orientation, and make the PDF locally in your browser.",
+    "steps": ["Select the images in the order you want them to appear.", "Keep the original size or choose A4, A3 or Letter. Select an orientation or let Toolx choose automatically.", "Create the PDF and download it."],
+    "details": "Each image fills one page as far as it fits without stretching. Transparent areas are flattened onto white.",
+    "related": ["merge-pdf", "image-resize", "pdf-to-images"]
+  },
+  {
+    "slug": "pdf-compressor", "name": "PDF Compressor", "group": "PDF",
+    "title": "Compress PDF Online",
+    "description": "Reduce PDF file size in your browser by converting each page to an image. Choose the compression level and download the smaller PDF.",
+    "steps": ["Choose the PDF to compress.", "Select Low for clearer pages, High for smaller pages, or Medium for a balance.", "Compress and compare the output size before downloading."],
+    "details": "Compression turns pages into images, so text selection, links and interactive forms are lost. If the output would be larger, Toolx keeps your original file.",
+    "related": ["split-pdf", "pdf-to-images", "merge-pdf"]
+  },
+  {
+    "slug": "merge-pdf", "name": "Merge PDF", "group": "PDF",
+    "title": "Merge PDF Files Online",
+    "description": "Join two or more PDFs into one file in your browser. Pages appear in file selection order, and files are processed on your device.",
+    "steps": ["Select at least two PDF files.", "Check the file order shown above the process button.", "Process the files and download the combined PDF."],
+    "details": "The merged file can have up to 200 pages. Remove password protection before merging any encrypted PDFs.",
+    "related": ["split-pdf", "pdf-compressor", "images-to-pdf"]
+  },
+  {
+    "slug": "split-pdf", "name": "Split PDF", "group": "PDF",
+    "title": "Split PDF and Extract Pages Online",
+    "description": "Extract a page range from a PDF or save each page as a separate PDF. Split files directly in your browser.",
+    "steps": ["Select the PDF you want to split.", "Choose All pages for separate PDFs, or use Page range and enter a range such as 2–5 using a hyphen.", "Process the file and download the extracted pages."],
+    "details": "Page numbering starts at 1. A range creates one new PDF containing those pages. All pages creates a separate download for each page.",
+    "related": ["merge-pdf", "pdf-to-images", "pdf-compressor"]
+  },
+  {
+    "slug": "protect-pdf", "name": "Protect PDF", "group": "PDF", "android": true,
+    "title": "Password Protect a PDF on Android",
+    "description": "Use the Toolx Android app to add a password to a PDF. The app creates a protected copy directly on your device.",
+    "steps": ["Open Protect PDF in the Toolx Android app.", "Choose a PDF and enter the password you want recipients to use.", "Save the protected copy and keep the password somewhere safe."],
+    "details": "Password protection is available in the Android app. Keep the original PDF if you may need an unprotected copy later.",
+    "related": ["unlock-pdf", "merge-pdf"]
+  },
+  {
+    "slug": "unlock-pdf", "name": "Unlock PDF", "group": "PDF", "android": true,
+    "title": "Remove a PDF Password on Android",
+    "description": "Use Toolx for Android to remove password protection from a PDF you can open with its current password.",
+    "steps": ["Open Unlock PDF in the Toolx Android app.", "Choose the protected file and enter its current password.", "Save the unlocked copy."],
+    "details": "Enter the existing password to unlock the document. This tool is available in the Android app.",
+    "related": ["protect-pdf", "split-pdf"]
+  },
+  {
+    "slug": "pdf-to-images", "name": "PDF to Images", "group": "PDF",
+    "title": "Convert PDF Pages to JPG Online",
+    "description": "Turn PDF pages into individual JPG images in your browser. Download each page as a separate image.",
+    "steps": ["Choose the PDF you want to convert.", "Process the file to render each page.", "Download the JPG images you need."],
+    "details": "Each page becomes a JPG with a white background. Larger pages may be scaled down to fit the browser's canvas limits.",
+    "related": ["images-to-pdf", "split-pdf", "jpg-to-png"]
+  },
+  {
+    "slug": "jpg-to-png", "name": "JPG to PNG", "group": "Image",
+    "title": "Convert JPG to PNG Online",
+    "description": "Convert a JPG or JPEG to PNG directly in your browser. Download the PNG without uploading your original image.",
+    "steps": ["Select a JPG or JPEG image.", "Process the image.", "Download the converted PNG."],
+    "details": "The PNG keeps the decoded image dimensions. Changing formats cannot restore details already lost from the JPEG.",
+    "related": ["png-to-jpg", "image-resize", "images-to-pdf"]
+  },
+  {
+    "slug": "png-to-jpg", "name": "PNG to JPG", "group": "Image",
+    "title": "Convert PNG to JPG Online",
+    "description": "Convert PNG to JPG in your browser. Toolx fills transparent areas with white when saving the JPEG.",
+    "steps": ["Choose a PNG image.", "Process the file to convert it.", "Download the JPG."],
+    "details": "JPG does not support transparency. Transparent areas become white, and the JPEG may show minor compression artifacts.",
+    "related": ["jpg-to-png", "image-resize", "images-to-pdf"]
+  },
+  {
+    "slug": "image-resize", "name": "Image Resize", "group": "Image",
+    "title": "Resize Images Online",
+    "description": "Resize JPG, PNG and WebP images to 75%, 50% or 25% in your browser while keeping their proportions.",
+    "steps": ["Select your JPG, PNG or WebP image.", "Choose a percentage for the width and height.", "Process the image and download the resized copy."],
+    "details": "PNG inputs stay PNG. JPG and WebP inputs are saved as JPG. For an image that is 1200 × 800 pixels, 50% outputs 600 × 400 pixels.",
+    "related": ["jpg-to-png", "png-to-jpg", "images-to-pdf"]
+  }
+]

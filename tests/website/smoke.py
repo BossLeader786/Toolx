@@ -1,11 +1,15 @@
-import io, threading, tempfile, os
+import io, threading, tempfile, os, subprocess, sys
+from xml.etree import ElementTree
 from pathlib import Path
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from playwright.sync_api import expect, sync_playwright
 from PIL import Image
-from pypdf import PdfReader
-root=Path(__file__).resolve().parents[2]/"docs"
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject, NumberObject
+repo=Path(__file__).resolve().parents[2]
+root=repo/"docs"
+subprocess.run([sys.executable, str(repo/"website"/"build.py"), "--check"], check=True)
 server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(root)))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 base=f"http://127.0.0.1:{server.server_port}"
@@ -17,7 +21,54 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     # Large uncompressed image PDF for compression test.
     big=tmp/"large.pdf"
     Image.effect_noise((1800,1800),80).convert("RGB").save(big,"PDF",quality=100)
+    jp2=io.BytesIO()
+    Image.new("RGB", (80, 60), (220, 45, 35)).save(jp2, "JPEG2000")
+    writer=PdfWriter()
+    jp2_page=writer.add_blank_page(80, 60)
+    embedded=DecodedStreamObject()
+    embedded.set_data(jp2.getvalue())
+    embedded.update({
+        NameObject("/Type"): NameObject("/XObject"), NameObject("/Subtype"): NameObject("/Image"),
+        NameObject("/Width"): NumberObject(80), NameObject("/Height"): NumberObject(60),
+        NameObject("/BitsPerComponent"): NumberObject(8), NameObject("/ColorSpace"): NameObject("/DeviceRGB"),
+        NameObject("/Filter"): NameObject("/JPXDecode"),
+    })
+    jp2_page[NameObject("/Resources")]=DictionaryObject({
+        NameObject("/XObject"): DictionaryObject({NameObject("/Picture"): writer._add_object(embedded)})
+    })
+    drawing=DecodedStreamObject()
+    drawing.set_data(b"q 80 0 0 60 0 0 cm /Picture Do Q")
+    jp2_page[NameObject("/Contents")]=writer._add_object(drawing)
+    jp2_pdf=tmp/"jpeg2000.pdf"
+    writer.write(jp2_pdf)
     browser=getattr(p,os.environ.get('BROWSER','chromium')).launch()
+    crawl=browser.new_page(java_script_enabled=False)
+    sitemap=ElementTree.parse(root/"sitemap.xml")
+    urls=[node.text for node in sitemap.findall(".//{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
+    titles=set()
+    assert len(urls)==len(set(urls))==12
+    for url in urls:
+        assert url.startswith("https://toolx.live/")
+        route=url.removeprefix("https://toolx.live")
+        assert crawl.goto(base+route).ok
+        assert crawl.locator("h1").count()==1, route
+        assert crawl.locator('link[rel="canonical"]').get_attribute("href")==url
+        title=crawl.title()
+        assert title and title not in titles, route
+        titles.add(title)
+        assert "noindex" not in crawl.locator('meta[name="robots"]').get_attribute("content")
+        assert crawl.locator('meta[property="og:url"]').get_attribute("content")==url
+        assert crawl.locator('meta[property="og:image"]').get_attribute("content")=="https://toolx.live/assets/social-card.png"
+        if route not in ("/", "/privacy/"):
+            assert crawl.locator(".tool-guide ol li").count()>=3
+            assert crawl.locator(".tool-guide ul a").count()>=2
+    for route in ("/download/", "/404.html"):
+        crawl.goto(base+route)
+        assert "noindex" in crawl.locator('meta[name="robots"]').get_attribute("content")
+    assert crawl.request.get(base+"/assets/social-card.png").ok
+    crawl.close()
+    print("PASS sitemap, metadata and tool content without JavaScript",flush=True)
+
     for viewport in [{"width":390,"height":844},{"width":1440,"height":900}]:
         page=browser.new_page(viewport=viewport,accept_downloads=True)
         errors=[]
@@ -61,6 +112,16 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
                 if slug=="image-resize":
                     assert Image.open(dest).size==(300,200)
             print("PASS",viewport["width"],slug,flush=True)
+        page.goto(base+"/pdf-to-images/")
+        page.locator("#localFile").set_input_files(str(jp2_pdf))
+        page.locator(".process").click()
+        page.wait_for_url("**/download/?id=*")
+        with page.expect_download() as item:
+            page.locator("a[download]").click()
+        with Image.open(item.value.path()) as rendered:
+            r,g,b=rendered.getpixel((80,60))
+            assert r>190 and g<70 and b<70, (r,g,b)
+        print("PASS local JPEG 2000 decoder",viewport["width"],flush=True)
         for slug,filename in [("jpg-to-png","bad.jpg"),("merge-pdf","bad.pdf"),("pdf-to-images","bad.pdf")]:
             page.goto(base+"/"+slug+"/")
             payload={"name":filename,"mimeType":"application/octet-stream","buffer":b"invalid file"}

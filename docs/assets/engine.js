@@ -9,7 +9,7 @@ const IMAGE_TOOLS = [
   "Image Resize",
   "Images to PDF",
 ];
-const PDFJS = new URL("./vendor/pdfjs-4.10.38/", import.meta.url);
+const PDFJS = new URL("./vendor/pdfjs-6.5.438/", import.meta.url);
 
 function runWorker(input, signal, progress) {
   signal.throwIfAborted();
@@ -62,7 +62,9 @@ async function renderPdf(tool, file, options, signal, progress) {
     cMapUrl: new URL("cmaps/", PDFJS).href,
     cMapPacked: true,
     standardFontDataUrl: new URL("standard_fonts/", PDFJS).href,
-    isEvalSupported: false,
+    iccUrl: new URL("iccs/", PDFJS).href,
+    wasmUrl: new URL("wasm/", PDFJS).href,
+    enableXfa: false,
     canvasMaxAreaInBytes: 48_000_000,
   });
 
@@ -120,6 +122,7 @@ async function renderPdf(tool, file, options, signal, progress) {
         const context = canvas.getContext("2d", { alpha: false });
         if (!context) throw new Error("Could not allocate a PDF page canvas.");
         render = page.render({
+          canvas,
           canvasContext: context,
           viewport,
           background: "white",

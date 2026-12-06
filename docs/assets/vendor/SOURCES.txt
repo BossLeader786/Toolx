@@ -6,8 +6,9 @@ pdf-lib@1.17.1
   sha512-V/mpyJAoTsN4cnP31vc0wfNA1+p20evqqnap0KLoRUN0Yk/p3wN52DOEsL4oBFcLdb76hlpKPtzJIgo67j/XLw==
   dist/pdf-lib.esm.min.js is served as pdf-lib.min.mjs.
 
-pdfjs-dist@4.10.38
+pdfjs-dist@6.5.438
   npm archive integrity:
-  sha512-/Y3fcFrXEAsMjJXeL9J8+ZG9U01LbuWaYypvDW2ycW1jL269L3js3DVBjDJ0Up9Np1uqDXsDrRihHANhZOlwdQ==
-  build/pdf.min.mjs, build/pdf.worker.min.mjs, cmaps/, and standard_fonts/
-  are served with the matching version and licenses.
+  sha512-vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHOg1JYOvLhP756boddFxpA==
+  legacy/build/{pdf,pdf.worker,pdf.renderer}.min.mjs (compatibility build),
+  cmaps/, iccs/, standard_fonts/, and image decoder assets under wasm/
+  are served with their upstream licenses. Toolx does not ship PDF scripting assets.
