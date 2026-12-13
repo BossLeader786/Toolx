@@ -1,0 +1,25 @@
+# Toolx
+
+> Free online PDF and image tools, with browser-based file processing and a separate Android application.
+
+## Browser tools
+
+- [Images to PDF](https://toolx.live/images-to-pdf/): Combine JPG, PNG or WebP images into one PDF. Choose the page size and orientation, and make the PDF locally in your browser.
+- [PDF Compressor](https://toolx.live/pdf-compressor/): Reduce PDF file size in your browser by converting each page to an image. Choose the compression level and download the smaller PDF.
+- [Merge PDF](https://toolx.live/merge-pdf/): Join two or more PDFs into one file in your browser. Pages appear in file selection order, and files are processed on your device.
+- [Split PDF](https://toolx.live/split-pdf/): Extract a page range from a PDF or save each page as a separate PDF. Split files directly in your browser.
+- [PDF to Images](https://toolx.live/pdf-to-images/): Turn PDF pages into individual JPG images in your browser. Download each page as a separate image.
+- [JPG to PNG](https://toolx.live/jpg-to-png/): Convert a JPG or JPEG to PNG directly in your browser. Download the PNG without uploading your original image.
+- [PNG to JPG](https://toolx.live/png-to-jpg/): Convert PNG to JPG in your browser. Toolx fills transparent areas with white when saving the JPEG.
+- [Image Resize](https://toolx.live/image-resize/): Resize JPG, PNG and WebP images to 75%, 50% or 25% in your browser while keeping their proportions.
+
+## Android-only tools
+
+- [Protect PDF](https://toolx.live/protect-pdf/): Use the Toolx Android app to add a password to a PDF. The app creates a protected copy directly on your device.
+- [Unlock PDF](https://toolx.live/unlock-pdf/): Use Toolx for Android to remove password protection from a PDF you can open with its current password.
+- [Download Toolx for Android](https://github.com/BossLeader786/Toolx/releases/latest/download/Toolx.apk)
+
+## Reference
+
+- [Privacy policy](https://toolx.live/privacy/)
+- [Source repository](https://github.com/BossLeader786/Toolx)
